@@ -1,6 +1,6 @@
 """Demo address book of a small town hall, used by create_demo."""
 
-# (civility, given, family, job_title, company, department, email, phone, label)
+# (form_of_address, given, family, job_title, company, department, email, phone, label)
 PERSONAL_CONTACTS = [
     (
         "mr",
@@ -25,7 +25,7 @@ PERSONAL_CONTACTS = [
         "Élu",
     ),
     (
-        "mrs",
+        "ms",
         "Amandine",
         "Aminoff",
         "Première adjointe",
@@ -36,7 +36,7 @@ PERSONAL_CONTACTS = [
         "Élu",
     ),
     (
-        "mrs",
+        "ms",
         "Amandine",
         "Salambo",
         "Conseillère municipale",
@@ -69,7 +69,7 @@ PERSONAL_CONTACTS = [
         "Agent",
     ),
     (
-        "mrs",
+        "ms",
         "Bianca",
         "Thornfield",
         "Présidente",
@@ -80,7 +80,7 @@ PERSONAL_CONTACTS = [
         "Association",
     ),
     (
-        "mrs",
+        "ms",
         "Béatrice",
         "Valen",
         "Animatrice",
@@ -91,7 +91,7 @@ PERSONAL_CONTACTS = [
         "Agent",
     ),
     (
-        "mrs",
+        "ms",
         "Carine",
         "Cross",
         "Directrice",
@@ -102,7 +102,7 @@ PERSONAL_CONTACTS = [
         "",
     ),
     (
-        "mrs",
+        "ms",
         "Céleste",
         "Dupont",
         "Conseillère municipale",
@@ -124,7 +124,7 @@ PERSONAL_CONTACTS = [
         "Élu",
     ),
     (
-        "mrs",
+        "ms",
         "Daphné",
         "Li",
         "Chargée de communication",
@@ -168,7 +168,7 @@ PERSONAL_CONTACTS = [
         "Prestataire",
     ),
     (
-        "mrs",
+        "ms",
         "Élodie",
         "Garnier",
         "",
@@ -179,7 +179,7 @@ PERSONAL_CONTACTS = [
         "",
     ),
     (
-        "mrs",
+        "ms",
         "Fanny",
         "North",
         "Traiteur",
@@ -200,7 +200,17 @@ PERSONAL_CONTACTS = [
         "",
         "Élu",
     ),
-    ("mrs", "Gabrielle", "Moreau", "", "", "", "gabrielle.moreau@example.com", "", ""),
+    (
+        "ms",
+        "Gabrielle",
+        "Moreau",
+        "",
+        "",
+        "",
+        "gabrielle.moreau@example.com",
+        "",
+        "",
+    ),
     (
         "mr",
         "Gaspard",
@@ -224,7 +234,7 @@ PERSONAL_CONTACTS = [
         "Agent",
     ),
     (
-        "mrs",
+        "ms",
         "Inès",
         "Robin",
         "Conseillère municipale",
@@ -279,7 +289,7 @@ PERSONAL_CONTACTS = [
         "Élu",
     ),
     (
-        "mrs",
+        "ms",
         "Sofia",
         "Tran",
         "",
@@ -290,7 +300,7 @@ PERSONAL_CONTACTS = [
         "",
     ),
     (
-        "mrs",
+        "ms",
         "Nadia",
         "Benali",
         "Directrice",
@@ -389,10 +399,10 @@ ADDRESSES = {
 }
 
 # Cards using the other name parts: a title, a middle name and a
-# multi-word family name, then a card named by its full name only.
+# multi-word family name, then an organization card.
 NAME_SAMPLES = [
     {
-        "civility": "mrs",
+        "form_of_address": "ms",
         "name_prefix": "Dr",
         "given_name": "Hélène",
         "middle_name": "Marie",
@@ -404,6 +414,7 @@ NAME_SAMPLES = [
         "emails": [{"type": "work", "value": "helene.delatour@cdg-brigny.example"}],
     },
     {
+        "kind": "org",
         "full_name": "Médiathèque de Brigny",
         "company": "Mairie de Brigny",
         "emails": [{"type": "work", "value": "mediatheque@brigny.example"}],

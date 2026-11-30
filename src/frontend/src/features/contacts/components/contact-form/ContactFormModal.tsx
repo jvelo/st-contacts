@@ -191,7 +191,7 @@ export const ContactFormModal = ({
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const initial: Partial<Contact> = contact ?? {};
-  const [civility, setCivility] = useState<string>(initial.civility ?? "");
+  const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [namePrefix, setNamePrefix] = useState(initial.name_prefix ?? "");
   const [givenName, setGivenName] = useState(initial.given_name ?? "");
   const [middleName, setMiddleName] = useState(initial.middle_name ?? "");
@@ -238,9 +238,9 @@ export const ContactFormModal = ({
   // Editing a shared contact itself (administrators), or creating one.
   const isOrgContact = isEdit ? !!contact.is_org_contact && !forkSourceId : shareOnCreate;
 
-  const civilityOptions = [
-    { label: t("contacts.form.civilities.mr"), value: "mr" },
-    { label: t("contacts.form.civilities.mrs"), value: "mrs" },
+  const formOfAddressOptions = [
+    { label: t("contacts.form.formsOfAddress.mr"), value: "mr" },
+    { label: t("contacts.form.formsOfAddress.ms"), value: "ms" },
   ];
 
   const handlePhotoChange = async (file: File | null) => {
@@ -258,7 +258,7 @@ export const ContactFormModal = ({
       // An organization contact carries no labels (they are per user).
       ...(isOrgContact ? {} : { label_ids: labelIds }),
       ...(isEdit || forkSourceId ? {} : { is_org_contact: isOrgContact }),
-      civility: (civility || "") as ContactPayload["civility"],
+      form_of_address: formOfAddress as ContactPayload["form_of_address"],
       name_prefix: namePrefix.trim(),
       given_name: givenName.trim(),
       middle_name: middleName.trim(),
@@ -368,11 +368,13 @@ export const ContactFormModal = ({
         <h3 className="contact-form__section">{t("contacts.form.identity")}</h3>
         <div className="contact-form__names">
           <Select
-            className="contact-form__civility"
-            label={t("contacts.form.civility")}
-            options={civilityOptions}
-            value={civility || undefined}
-            onChange={(event) => setCivility(event.target.value ? String(event.target.value) : "")}
+            className="contact-form__form-of-address"
+            label={t("contacts.form.formOfAddress")}
+            options={formOfAddressOptions}
+            value={formOfAddress || undefined}
+            onChange={(event) =>
+              setFormOfAddress(event.target.value ? String(event.target.value) : "")
+            }
           />
           <Input
             label={t("contacts.form.givenName")}

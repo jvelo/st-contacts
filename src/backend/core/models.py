@@ -241,12 +241,99 @@ def compose_name(*parts):
     return " ".join(part.strip() for part in parts if part and part.strip())
 
 
-class Civility(models.TextChoices):
-    """Form of address shown before a contact's name."""
+class ContactKind(models.TextChoices):
+    """What a contact is. The values are those of vCard KIND and JSContact kind.
 
-    MR = "mr", "M."
-    MRS = "mrs", "Mme"
-    UNSPECIFIED = "", "Ne pas préciser"
+    Empty means not stated. The app then shows the contact as a person.
+    """
+
+    INDIVIDUAL = "individual", "Individual"
+    ORG = "org", "Organization"
+    UNSPECIFIED = "", "Not stated"
+
+
+class FormOfAddress(models.TextChoices):
+    """Form of address before the name of a contact, such as "Ms".
+
+    It is not a grammatical gender. Empty means not stated.
+    """
+
+    MR = "mr", "Mr"
+    MS = "ms", "Ms"
+    UNSPECIFIED = "", "Not stated"
+
+
+# The French honorific of each form of address. The exports write it in
+# the vCard N prefix and in the JSContact name components.
+WRITTEN_HONORIFICS = {FormOfAddress.MR.value: "M.", FormOfAddress.MS.value: "Mme"}
+
+# Honorifics read as a form of address, from a vCard N prefix or a CSV
+# cell, lowercased. Abbreviations with another meaning in another language
+# are not read: "Fr." is Frau in German and Father in English. "Sr." is
+# Señor in Spanish and Sister in English.
+HONORIFICS = {
+    **dict.fromkeys(
+        (
+            # French, English
+            "m",
+            "m.",
+            "monsieur",
+            "mr",
+            "mr.",
+            # German, Dutch
+            "herr",
+            "hr.",
+            "dhr.",
+            "de heer",
+            "meneer",
+            "mijnheer",
+            # Spanish, Italian, Portuguese
+            "señor",
+            "senor",
+            "sig.",
+            "signor",
+            "signore",
+            "senhor",
+        ),  # fmt: skip
+        FormOfAddress.MR.value,
+    ),
+    **dict.fromkeys(
+        (
+            # French, English
+            "mme",
+            "mme.",
+            "madame",
+            "mrs",
+            "mrs.",
+            "ms",
+            "ms.",
+            # German, Dutch
+            "frau",
+            "mevr.",
+            "mevrouw",
+            # Spanish, Italian, Portuguese
+            "sra.",
+            "señora",
+            "senora",
+            "sig.ra",
+            "signora",
+            "senhora",
+            # Forms for an unmarried woman. Administrations no longer use
+            # Mademoiselle (circulaire du 21 février 2012).
+            "mlle",
+            "mlle.",
+            "melle",
+            "mademoiselle",
+            "miss",
+            "srta.",
+            "señorita",
+            "senorita",
+            "sig.na",
+            "signorina",
+        ),  # fmt: skip
+        FormOfAddress.MS.value,
+    ),
+}
 
 
 def _scope_constraint(name):
@@ -350,18 +437,21 @@ class Contact(BaseModel):
     created_by = _author_field("User who created the contact, when known.")
     updated_by = _author_field("User who last edited the contact, when known.")
 
+    kind = models.CharField(
+        max_length=16, choices=ContactKind.choices, blank=True, default=""
+    )
+    form_of_address = models.CharField(
+        max_length=16, choices=FormOfAddress.choices, blank=True, default=""
+    )
     # Names follow vCard: ``full_name`` is FN, the name as displayed, and
     # the other parts are the optional N components, plus NICKNAME. Only a
     # name is required, in whatever parts the user knows (see
     # ContactSerializer.validate).
-    civility = models.CharField(
-        max_length=8, choices=Civility.choices, blank=True, default=""
-    )
     full_name = models.CharField(blank=True, default="")
     name_prefix = models.CharField(
         blank=True,
         default="",
-        help_text="Title before the name (Dr, Pr, Me), civility aside.",
+        help_text="Title before the name (Dr, Pr, Me).",
     )
     given_name = models.CharField(blank=True, default="")
     middle_name = models.CharField(blank=True, default="")
@@ -508,7 +598,8 @@ class Contact(BaseModel):
     # Card fields a user may override through a local overlay (everything
     # else on the row is provenance/bookkeeping, not user-facing content).
     OVERLAYABLE_FIELDS = (
-        "civility",
+        "kind",
+        "form_of_address",
         "full_name",
         "name_prefix",
         "given_name",

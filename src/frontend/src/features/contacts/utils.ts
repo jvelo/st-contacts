@@ -4,12 +4,12 @@
 
 import type { TFunction } from "i18next";
 
-/** Localized civility prefix ("Mr" / "M." / "Dhr.") for a contact. */
-export const civilityOf = (t: TFunction, contact: { civility?: string | null }) =>
-  contact.civility === "mr"
-    ? t("contacts.form.civilities.mr")
-    : contact.civility === "mrs"
-      ? t("contacts.form.civilities.mrs")
+/** Localized honorific ("Mr" / "M." / "Dhr.") for the form of address of a contact. */
+export const honorificOf = (t: TFunction, contact: { form_of_address?: string | null }) =>
+  contact.form_of_address === "mr"
+    ? t("contacts.form.honorifics.mr")
+    : contact.form_of_address === "ms"
+      ? t("contacts.form.honorifics.ms")
       : "";
 
 /**

@@ -19,6 +19,7 @@ Conformance notes:
 from django.conf import settings
 
 from core.enums import Scope
+from core.models import WRITTEN_HONORIFICS
 
 VERSION = "1.0"
 
@@ -39,8 +40,6 @@ _NAME_COMPONENTS = (
     ("family_name", "surname"),
     ("name_suffix", "credential"),
 )
-# Civility to the grammatical gender to address someone with (speakToAs).
-_GENDERS = {"mr": "masculine", "mrs": "feminine"}
 
 
 def vendor(name):
@@ -89,19 +88,21 @@ def contact_card(contact):
     card = _card(contact.pk, INDIVIDUAL)
 
     name = {"full": contact.display_name}
+    form_of_address = value("form_of_address")
     components = [
         {"kind": kind, "value": value(field)}
         for field, kind in _NAME_COMPONENTS
         if value(field)
     ]
+    if honorific := WRITTEN_HONORIFICS.get(form_of_address):
+        # The honorific comes before the name prefix, as in a vCard N.
+        components.insert(0, {"kind": "title", "value": honorific})
     if components:
         name["components"] = components
     card["name"] = name
 
     if nickname := value("nickname"):
         card["nicknames"] = {"k1": {"name": nickname}}
-    if gender := _GENDERS.get(value("civility")):
-        card["speakToAs"] = {"grammaticalGender": gender}
     if emails := _emails(value("emails")):
         card["emails"] = emails
 
@@ -119,6 +120,8 @@ def contact_card(contact):
     if photo.startswith("https://"):
         card["media"] = {"m1": {"kind": "photo", "uri": photo}}
 
+    if form_of_address:
+        card[vendor("formOfAddress")] = form_of_address
     card[vendor("isOrg")] = contact.scope == Scope.ORGANIZATION
     card[vendor("source")] = contact.source
     return card
