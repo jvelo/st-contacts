@@ -993,11 +993,11 @@ def test_put_keeps_a_text_longer_than_255_characters(auth, user):
     contact = models.Contact.objects.get(owner=user)
     for field in (
         "full_name",
-        "name_prefix",
+        "honorific_prefix",
         "given_name",
         "middle_name",
         "family_name",
-        "name_suffix",
+        "honorific_suffix",
         "nickname",
         "company",
         "department",

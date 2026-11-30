@@ -2185,9 +2185,9 @@
                     "full_name": {
                         "type": "string"
                     },
-                    "name_prefix": {
+                    "honorific_prefix": {
                         "type": "string",
-                        "description": "Title before the name (Dr, Pr, Me)."
+                        "description": "Titles before the name, such as Dr, Pr or Me. Monsieur and Madame are the form of address."
                     },
                     "given_name": {
                         "type": "string"
@@ -2198,9 +2198,9 @@
                     "family_name": {
                         "type": "string"
                     },
-                    "name_suffix": {
+                    "honorific_suffix": {
                         "type": "string",
-                        "description": "Suffix after the name (Jr., III)."
+                        "description": "Text after the name, such as Jr. or III."
                     },
                     "nickname": {
                         "type": "string"
@@ -2627,9 +2627,9 @@
                     "full_name": {
                         "type": "string"
                     },
-                    "name_prefix": {
+                    "honorific_prefix": {
                         "type": "string",
-                        "description": "Title before the name (Dr, Pr, Me)."
+                        "description": "Titles before the name, such as Dr, Pr or Me. Monsieur and Madame are the form of address."
                     },
                     "given_name": {
                         "type": "string"
@@ -2640,9 +2640,9 @@
                     "family_name": {
                         "type": "string"
                     },
-                    "name_suffix": {
+                    "honorific_suffix": {
                         "type": "string",
-                        "description": "Suffix after the name (Jr., III)."
+                        "description": "Text after the name, such as Jr. or III."
                     },
                     "nickname": {
                         "type": "string"
@@ -2950,9 +2950,9 @@
                     "full_name": {
                         "type": "string"
                     },
-                    "name_prefix": {
+                    "honorific_prefix": {
                         "type": "string",
-                        "description": "Title before the name (Dr, Pr, Me)."
+                        "description": "Titles before the name, such as Dr, Pr or Me. Monsieur and Madame are the form of address."
                     },
                     "given_name": {
                         "type": "string"
@@ -2963,9 +2963,9 @@
                     "family_name": {
                         "type": "string"
                     },
-                    "name_suffix": {
+                    "honorific_suffix": {
                         "type": "string",
-                        "description": "Suffix after the name (Jr., III)."
+                        "description": "Text after the name, such as Jr. or III."
                     },
                     "nickname": {
                         "type": "string"

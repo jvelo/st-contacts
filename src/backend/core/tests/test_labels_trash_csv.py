@@ -332,11 +332,11 @@ def test_csv_export_round_trip(client, user):
 def test_csv_export_round_trips_every_name_column(client, user):
     names = {
         "form_of_address": "ms",
-        "name_prefix": "Dr",
+        "honorific_prefix": "Dr",
         "given_name": "Hélène",
         "middle_name": "Marie",
         "family_name": "de La Tour",
-        "name_suffix": "III",
+        "honorific_suffix": "III",
         "full_name": "Hélène de La Tour",
         "nickname": "Léna",
     }
@@ -458,7 +458,7 @@ GOOGLE_CSV = (
 def test_csv_google_contacts_export_imports():
     (card,), errors = parse_csv(GOOGLE_CSV)
     assert errors == 0
-    assert (card["given_name"], card["family_name"], card["name_prefix"]) == (
+    assert (card["given_name"], card["family_name"], card["honorific_prefix"]) == (
         "Ada",
         "Lovelace",
         "Dr",
@@ -504,9 +504,9 @@ OUTLOOK_CSV = (
 def test_csv_outlook_export_imports():
     (card,), errors = parse_csv(OUTLOOK_CSV)
     assert errors == 0
-    # Outlook's "Title" is the name prefix, next to "Job Title".
-    assert (card["name_prefix"], card["job_title"]) == ("Dr", "Cheffe")
-    assert card["name_suffix"] == "III"
+    # Outlook's "Title" is the honorific prefix, next to "Job Title".
+    assert (card["honorific_prefix"], card["job_title"]) == ("Dr", "Cheffe")
+    assert card["honorific_suffix"] == "III"
     assert [email["value"] for email in card["emails"]] == [
         "ada@example.org",
         "ada@perso.example",

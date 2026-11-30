@@ -38,11 +38,11 @@ describe("contactMatches", () => {
 
 describe("name helpers", () => {
   const helene = {
-    name_prefix: "Dr",
+    honorific_prefix: "Dr",
     given_name: "Hélène",
     middle_name: " Marie ",
     family_name: "de La Tour",
-    name_suffix: "",
+    honorific_suffix: "",
   };
 
   it("composes the parts like the server fills a blank full name", () => {

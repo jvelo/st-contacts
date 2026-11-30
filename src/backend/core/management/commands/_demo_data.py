@@ -403,7 +403,7 @@ ADDRESSES = {
 NAME_SAMPLES = [
     {
         "form_of_address": "ms",
-        "name_prefix": "Dr",
+        "honorific_prefix": "Dr",
         "given_name": "Hélène",
         "middle_name": "Marie",
         "family_name": "de La Tour",

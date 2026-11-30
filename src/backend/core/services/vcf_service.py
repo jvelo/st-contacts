@@ -18,7 +18,7 @@ property name, so parse -> serialize -> parse is stable:
   verbatim, written back after the modeled lines.
 
 Mappings: FN <-> full_name; N <-> family_name, given_name, middle_name,
-form_of_address (``M.``/``Mme``) plus name_prefix, name_suffix; KIND or
+form_of_address (``M.``/``Mme``) plus honorific_prefix, honorific_suffix; KIND or
 Apple's X-ABShowAs <-> kind; NICKNAME <-> nickname; ORG <-> company and
 department; PHOTO <-> photo; CATEGORIES <-> the owner's labels (parsed
 as ``label_names``). GRAMGENDER is not modeled: it does not give a form
@@ -40,9 +40,9 @@ import vobject
 from vobject.base import VObjectError
 
 from core.models import (
-    HONORIFICS,
+    FORM_OF_ADDRESS_ALIASES,
+    FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS,
     NAME_PARTS,
-    WRITTEN_HONORIFICS,
     ContactKind,
     compose_name,
 )
@@ -248,14 +248,15 @@ def _values(component):
 def _decode_n(value):
     """Split N into its columns.
 
-    The first known honorific of the prefix gives the form of address.
-    The other values, such as Dr, stay in the name prefix.
+    The first value of the prefix that is a form of address alias gives the
+    form of address. The other values, such as Dr, stay in the honorific
+    prefix.
     """
     family, given, middle, prefix, suffix = _parts(value, 5)
     form_of_address, prefixes = "", []
     for item in _values(prefix):
-        if not form_of_address and item.lower() in HONORIFICS:
-            form_of_address = HONORIFICS[item.lower()]
+        if not form_of_address and item.lower() in FORM_OF_ADDRESS_ALIASES:
+            form_of_address = FORM_OF_ADDRESS_ALIASES[item.lower()]
         else:
             prefixes.append(item)
     return {
@@ -263,8 +264,8 @@ def _decode_n(value):
         "given_name": " ".join(_values(given)),
         "middle_name": " ".join(_values(middle)),
         "form_of_address": form_of_address,
-        "name_prefix": " ".join(prefixes),
-        "name_suffix": " ".join(_values(suffix)),
+        "honorific_prefix": " ".join(prefixes),
+        "honorific_suffix": " ".join(_values(suffix)),
     }
 
 
@@ -300,15 +301,15 @@ def _encode(name, item):
         return f"{name}:{_escape(item)}"
     if name == "N":
         prefixes = (
-            WRITTEN_HONORIFICS.get(item["form_of_address"], ""),
-            item["name_prefix"],
+            FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS.get(item["form_of_address"], ""),
+            item["honorific_prefix"],
         )
         components = (
             item["family_name"],
             item["given_name"],
             item["middle_name"],
             ",".join(_escape(prefix) for prefix in prefixes if prefix),
-            item["name_suffix"],
+            item["honorific_suffix"],
         )
         return "N:" + ";".join(
             part if index == 3 else _escape(part)
@@ -622,11 +623,11 @@ def _parse_card(lines):
         "full_name": "",
         "kind": "",
         "form_of_address": "",
-        "name_prefix": "",
+        "honorific_prefix": "",
         "given_name": "",
         "middle_name": "",
         "family_name": "",
-        "name_suffix": "",
+        "honorific_suffix": "",
         "nickname": "",
         "emails": [],
         "phones": [],
@@ -692,7 +693,7 @@ def structured_name(contact):
     merged = contact.merged_value
     return {
         field: merged(field) or ""
-        for field in ("form_of_address", "name_prefix", *NAME_PARTS)
+        for field in ("form_of_address", "honorific_prefix", *NAME_PARTS)
     }
 
 

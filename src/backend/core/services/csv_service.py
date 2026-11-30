@@ -3,8 +3,8 @@
 Reference CSV model (header required, comma or semicolon separated,
 UTF-8 with optional BOM)::
 
-    kind,form_of_address,name_prefix,first_name,middle_name,last_name,
-    name_suffix,full_name,nickname,organization,department,job_title,
+    kind,form_of_address,honorific_prefix,first_name,middle_name,last_name,
+    honorific_suffix,full_name,nickname,organization,department,job_title,
     email_1,email_1_type,phone_1,phone_1_type,address_1,address_1_type,
     website_1,website_1_type,notes,labels
 
@@ -36,7 +36,7 @@ import re
 import unicodedata
 
 from core.models import (
-    HONORIFICS,
+    FORM_OF_ADDRESS_ALIASES,
     NAME_PARTS,
     ContactKind,
     FormOfAddress,
@@ -63,11 +63,11 @@ _DEFAULT_TYPES = {"email": "work", "phone": "work", "address": "work", "website"
 _LEADING_COLUMNS = [
     "kind",
     "form_of_address",
-    "name_prefix",
+    "honorific_prefix",
     "first_name",
     "middle_name",
     "last_name",
-    "name_suffix",
+    "honorific_suffix",
     "full_name",
     "nickname",
     "organization",
@@ -91,9 +91,10 @@ HEADER_ALIASES = {
     "kind": "kind",
     "form_of_address": "form_of_address",
     "civilite": "form_of_address",
-    "name_prefix": "name_prefix",
-    "prefix": "name_prefix",
-    "prefixe": "name_prefix",
+    "honorific_prefix": "honorific_prefix",
+    "name_prefix": "honorific_prefix",  # Google
+    "prefix": "honorific_prefix",
+    "prefixe": "honorific_prefix",
     "first_name": "first_name",
     "firstname": "first_name",
     "prenom": "first_name",
@@ -105,9 +106,10 @@ HEADER_ALIASES = {
     "lastname": "last_name",
     "nom": "last_name",
     "family_name": "last_name",
-    "name_suffix": "name_suffix",
-    "suffix": "name_suffix",
-    "suffixe": "name_suffix",
+    "honorific_suffix": "honorific_suffix",
+    "name_suffix": "honorific_suffix",  # Google
+    "suffix": "honorific_suffix",
+    "suffixe": "honorific_suffix",
     "full_name": "full_name",
     "display_name": "full_name",
     "name": "full_name",
@@ -250,7 +252,7 @@ _TYPE_ALIASES = {
 _TYPE_RE = re.compile(r"^[a-z0-9-]{1,32}$")
 
 _FORM_OF_ADDRESS_VALUES = {
-    **HONORIFICS,
+    **FORM_OF_ADDRESS_ALIASES,
     **{value: value for value in FormOfAddress.values if value},
 }
 _KIND_VALUES = frozenset(ContactKind.values)
@@ -305,10 +307,10 @@ def _resolve_header(cells):
             columns.append(("typed", *typed))
         else:
             columns.append(None)
-    # Outlook's "Title" is the name prefix (Mr., Dr.) next to "Job Title".
+    # Outlook's "Title" is the honorific prefix (Mr., Dr.) next to "Job Title".
     if "job_title" in normalized:
         columns = [
-            ("field", "name_prefix") if header == "title" else column
+            ("field", "honorific_prefix") if header == "title" else column
             for header, column in zip(normalized, columns, strict=True)
         ]
     return columns
@@ -467,14 +469,14 @@ def _to_fields(values, entries, label_separator):
         "given_name": values.get("first_name", ""),
         "middle_name": values.get("middle_name", ""),
         "family_name": values.get("last_name", ""),
-        "name_suffix": values.get("name_suffix", ""),
+        "honorific_suffix": values.get("honorific_suffix", ""),
     }
     return {
         "kind": kind if kind in _KIND_VALUES else "",
         "form_of_address": _FORM_OF_ADDRESS_VALUES.get(
             (values.get("form_of_address") or "").strip().lower(), ""
         ),
-        "name_prefix": values.get("name_prefix", ""),
+        "honorific_prefix": values.get("honorific_prefix", ""),
         **names,
         "full_name": values.get("full_name")
         or compose_name(*(names[part] for part in NAME_PARTS)),
@@ -536,11 +538,11 @@ def serialize_contacts_csv(contacts):
         row = [
             merged("kind"),
             merged("form_of_address"),
-            merged("name_prefix"),
+            merged("honorific_prefix"),
             merged("given_name"),
             merged("middle_name"),
             merged("family_name"),
-            merged("name_suffix"),
+            merged("honorific_suffix"),
             merged("full_name"),
             merged("nickname"),
             merged("company"),

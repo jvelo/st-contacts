@@ -19,7 +19,7 @@ Conformance notes:
 from django.conf import settings
 
 from core.enums import Scope
-from core.models import WRITTEN_HONORIFICS
+from core.models import FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS
 
 VERSION = "1.0"
 
@@ -33,12 +33,14 @@ UID_PREFIX = "urn:uuid:"
 # "private"; anything else is kept as a free-text label.
 _CONTEXTS = {"work": "work", "home": "private", "private": "private"}
 # Contacts' name parts to JSContact name component kinds (RFC 9553, 2.2.1).
+# The honorific suffix is free text. All of it goes in "credential". The map
+# does not find a generation marker, such as Jr., in it.
 _NAME_COMPONENTS = (
-    ("name_prefix", "title"),
+    ("honorific_prefix", "title"),
     ("given_name", "given"),
     ("middle_name", "given2"),
     ("family_name", "surname"),
-    ("name_suffix", "credential"),
+    ("honorific_suffix", "credential"),
 )
 
 
@@ -94,8 +96,8 @@ def contact_card(contact):
         for field, kind in _NAME_COMPONENTS
         if value(field)
     ]
-    if honorific := WRITTEN_HONORIFICS.get(form_of_address):
-        # The honorific comes before the name prefix, as in a vCard N.
+    if honorific := FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS.get(form_of_address):
+        # The form of address comes before the honorific prefix, as in a vCard N.
         components.insert(0, {"kind": "title", "value": honorific})
     if components:
         name["components"] = components

@@ -32,11 +32,11 @@ def test_the_name_has_its_full_form_and_its_parts():
     """name.full is the displayed name; the stored parts are components."""
     contact = _contact(
         full_name="Dr Ada King Lovelace",
-        name_prefix="Dr",
+        honorific_prefix="Dr",
         given_name="Ada",
         middle_name="King",
         family_name="Lovelace",
-        name_suffix="PhD",
+        honorific_suffix="PhD",
         nickname="Countess",
         form_of_address="ms",
     )

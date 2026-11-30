@@ -22,11 +22,11 @@ export const canJoinGroup = (
 ) => !group.is_org_group || !!contact.is_org_contact || !!contact.overlay_of;
 
 type NameParts = {
-  name_prefix?: string;
+  honorific_prefix?: string;
   given_name?: string;
   middle_name?: string;
   family_name?: string;
-  name_suffix?: string;
+  honorific_suffix?: string;
 };
 
 /** Join name parts with single spaces, skipping the empty ones. */
@@ -38,11 +38,16 @@ export const composeName = (...parts: (string | undefined)[]) =>
 
 /** The name the parts spell out, as the server fills a blank full name. */
 export const composedNameOf = (contact: NameParts) =>
-  composeName(contact.given_name, contact.middle_name, contact.family_name, contact.name_suffix);
+  composeName(
+    contact.given_name,
+    contact.middle_name,
+    contact.family_name,
+    contact.honorific_suffix,
+  );
 
-/** Every structured part, title included, for the detail pane. */
+/** The honorific prefix and the composed name. The form of address is not included. */
 export const structuredNameOf = (contact: NameParts) =>
-  composeName(contact.name_prefix, composedNameOf(contact));
+  composeName(contact.honorific_prefix, composedNameOf(contact));
 
 /** What the list files a contact under: its family name, else its name. */
 export const sortNameOf = (contact: { family_name?: string; display_name: string }) =>

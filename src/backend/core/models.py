@@ -233,7 +233,7 @@ def _normalize_email(value):
 
 
 # Structured name parts, in display order (vCard N minus the prefix).
-NAME_PARTS = ("given_name", "middle_name", "family_name", "name_suffix")
+NAME_PARTS = ("given_name", "middle_name", "family_name", "honorific_suffix")
 
 
 def compose_name(*parts):
@@ -255,7 +255,8 @@ class ContactKind(models.TextChoices):
 class FormOfAddress(models.TextChoices):
     """Form of address before the name of a contact, such as "Ms".
 
-    It is not a grammatical gender. Empty means not stated.
+    It is not a grammatical gender. Empty means not stated. Other titles,
+    such as Dr, go in the honorific prefix of the contact.
     """
 
     MR = "mr", "Mr"
@@ -265,13 +266,16 @@ class FormOfAddress(models.TextChoices):
 
 # The French honorific of each form of address. The exports write it in
 # the vCard N prefix and in the JSContact name components.
-WRITTEN_HONORIFICS = {FormOfAddress.MR.value: "M.", FormOfAddress.MS.value: "Mme"}
+FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS = {
+    FormOfAddress.MR.value: "M.",
+    FormOfAddress.MS.value: "Mme",
+}
 
 # Honorifics read as a form of address, from a vCard N prefix or a CSV
 # cell, lowercased. Abbreviations with another meaning in another language
 # are not read: "Fr." is Frau in German and Father in English. "Sr." is
 # Señor in Spanish and Sister in English.
-HONORIFICS = {
+FORM_OF_ADDRESS_ALIASES = {
     **dict.fromkeys(
         (
             # French, English
@@ -448,18 +452,21 @@ class Contact(BaseModel):
     # name is required, in whatever parts the user knows (see
     # ContactSerializer.validate).
     full_name = models.CharField(blank=True, default="")
-    name_prefix = models.CharField(
+    honorific_prefix = models.CharField(
         blank=True,
         default="",
-        help_text="Title before the name (Dr, Pr, Me).",
+        help_text=(
+            "Titles before the name, such as Dr, Pr or Me. Monsieur and Madame "
+            "are the form of address."
+        ),
     )
     given_name = models.CharField(blank=True, default="")
     middle_name = models.CharField(blank=True, default="")
     family_name = models.CharField(blank=True, default="")
-    name_suffix = models.CharField(
+    honorific_suffix = models.CharField(
         blank=True,
         default="",
-        help_text="Suffix after the name (Jr., III).",
+        help_text="Text after the name, such as Jr. or III.",
     )
     nickname = models.CharField(blank=True, default="")
 
@@ -601,11 +608,11 @@ class Contact(BaseModel):
         "kind",
         "form_of_address",
         "full_name",
-        "name_prefix",
+        "honorific_prefix",
         "given_name",
         "middle_name",
         "family_name",
-        "name_suffix",
+        "honorific_suffix",
         "nickname",
         "emails",
         "phones",

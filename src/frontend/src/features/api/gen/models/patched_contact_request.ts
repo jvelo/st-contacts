@@ -14,13 +14,13 @@ export interface PatchedContactRequest {
   kind?: KindEnum;
   form_of_address?: FormOfAddressEnum;
   full_name?: string;
-  /** Title before the name (Dr, Pr, Me). */
-  name_prefix?: string;
+  /** Titles before the name, such as Dr, Pr or Me. Monsieur and Madame are the form of address. */
+  honorific_prefix?: string;
   given_name?: string;
   middle_name?: string;
   family_name?: string;
-  /** Suffix after the name (Jr., III). */
-  name_suffix?: string;
+  /** Text after the name, such as Jr. or III. */
+  honorific_suffix?: string;
   nickname?: string;
   emails?: TypedValueRequest[];
   phones?: TypedValueRequest[];

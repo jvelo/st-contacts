@@ -79,15 +79,15 @@ def test_a_card_with_no_kind_writes_no_kind_line():
 def test_the_honorific_of_n_gives_the_form_of_address(prefix, form_of_address):
     (card,), _errors = parse_vcf(_card(f"N:Lovelace;Ada;;{prefix};"))
     assert card["form_of_address"] == form_of_address
-    assert card["name_prefix"] == ""
+    assert card["honorific_prefix"] == ""
 
 
 @pytest.mark.parametrize("prefix", ["Fr.", "Sr."])
-def test_an_ambiguous_abbreviation_stays_a_name_prefix(prefix):
+def test_an_ambiguous_abbreviation_stays_a_honorific_prefix(prefix):
     """Fr. (Frau, Father) and Sr. (Señor, Sister) are not read."""
     (card,), _errors = parse_vcf(_card(f"N:Smith;Mary;;{prefix};"))
     assert card["form_of_address"] == ""
-    assert card["name_prefix"] == prefix
+    assert card["honorific_prefix"] == prefix
 
 
 def test_gramgender_does_not_give_a_form_of_address():

@@ -98,7 +98,7 @@ def test_create_requires_a_name(client):
                 "given_name": "Jean",
                 "middle_name": "Paul",
                 "family_name": "Martin",
-                "name_suffix": "Jr.",
+                "honorific_suffix": "Jr.",
             },
             "Jean Paul Martin Jr.",
         ),

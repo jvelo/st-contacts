@@ -192,11 +192,11 @@ export const ContactFormModal = ({
 
   const initial: Partial<Contact> = contact ?? {};
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
-  const [namePrefix, setNamePrefix] = useState(initial.name_prefix ?? "");
+  const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
   const [givenName, setGivenName] = useState(initial.given_name ?? "");
   const [middleName, setMiddleName] = useState(initial.middle_name ?? "");
   const [familyName, setFamilyName] = useState(initial.family_name ?? "");
-  const [nameSuffix, setNameSuffix] = useState(initial.name_suffix ?? "");
+  const [honorificSuffix, setHonorificSuffix] = useState(initial.honorific_suffix ?? "");
   const [nickname, setNickname] = useState(initial.nickname ?? "");
   // The displayed name follows the parts until the user writes their own
   // (or the card came with one of its own, e.g. "Mairie de Brigny").
@@ -205,13 +205,18 @@ export const ContactFormModal = ({
     !!initial.full_name && initial.full_name !== composedNameOf(initial),
   );
   const [showMoreNames, setShowMoreNames] = useState(
-    !!(initial.name_prefix || initial.middle_name || initial.name_suffix || initial.nickname),
+    !!(
+      initial.honorific_prefix ||
+      initial.middle_name ||
+      initial.honorific_suffix ||
+      initial.nickname
+    ),
   );
   const composedName = composedNameOf({
     given_name: givenName,
     middle_name: middleName,
     family_name: familyName,
-    name_suffix: nameSuffix,
+    honorific_suffix: honorificSuffix,
   });
   // An emptied custom name falls back to the parts, as the server does.
   const displayedName = (isFullNameCustom ? fullName.trim() : "") || composedName;
@@ -259,11 +264,11 @@ export const ContactFormModal = ({
       ...(isOrgContact ? {} : { label_ids: labelIds }),
       ...(isEdit || forkSourceId ? {} : { is_org_contact: isOrgContact }),
       form_of_address: formOfAddress as ContactPayload["form_of_address"],
-      name_prefix: namePrefix.trim(),
+      honorific_prefix: honorificPrefix.trim(),
       given_name: givenName.trim(),
       middle_name: middleName.trim(),
       family_name: familyName.trim(),
-      name_suffix: nameSuffix.trim(),
+      honorific_suffix: honorificSuffix.trim(),
       nickname: nickname.trim(),
       full_name: displayedName,
       company: company.trim(),
@@ -393,10 +398,10 @@ export const ContactFormModal = ({
           <>
             <div className="contact-form__names">
               <Input
-                label={t("contacts.form.namePrefix")}
-                value={namePrefix}
-                data-testid="contact-name-prefix"
-                onChange={(event) => setNamePrefix(event.target.value)}
+                label={t("contacts.form.honorificPrefix")}
+                value={honorificPrefix}
+                data-testid="contact-honorific-prefix"
+                onChange={(event) => setHonorificPrefix(event.target.value)}
               />
               <Input
                 label={t("contacts.form.middleName")}
@@ -405,10 +410,10 @@ export const ContactFormModal = ({
                 onChange={(event) => setMiddleName(event.target.value)}
               />
               <Input
-                label={t("contacts.form.nameSuffix")}
-                value={nameSuffix}
-                data-testid="contact-name-suffix"
-                onChange={(event) => setNameSuffix(event.target.value)}
+                label={t("contacts.form.honorificSuffix")}
+                value={honorificSuffix}
+                data-testid="contact-honorific-suffix"
+                onChange={(event) => setHonorificSuffix(event.target.value)}
               />
             </div>
             <Input
