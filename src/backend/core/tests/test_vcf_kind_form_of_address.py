@@ -99,8 +99,8 @@ def test_gramgender_does_not_give_a_form_of_address():
 @pytest.mark.parametrize(
     "form_of_address, n_line",
     [
-        ("ms", "N:Lovelace;Ada;;Mme;"),
-        ("mr", "N:Lovelace;Ada;;M.;"),
+        ("ms", "N:Lovelace;Ada;;Ms;"),
+        ("mr", "N:Lovelace;Ada;;Mr;"),
         ("", "N:Lovelace;Ada;;;"),
     ],
 )
@@ -126,7 +126,7 @@ def test_a_stored_gramgender_line_is_written_back_as_it_is():
         vcard_extra={"GRAMGENDER": ["GRAMGENDER:neuter"]},
     )
     output = serialize_contacts([contact])
-    assert "\r\nN:Lovelace;;;Mme;\r\n" in output
+    assert "\r\nN:Lovelace;;;Ms;\r\n" in output
     assert output.count("GRAMGENDER:") == 1
     assert "\r\nGRAMGENDER:neuter\r\n" in output
 

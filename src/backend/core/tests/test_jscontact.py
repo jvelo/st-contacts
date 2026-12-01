@@ -46,7 +46,7 @@ def test_the_name_has_its_full_form_and_its_parts():
     assert card["name"] == {
         "full": "Dr Ada King Lovelace",
         "components": [
-            {"kind": "title", "value": "Mme"},
+            {"kind": "title", "value": "Ms"},
             {"kind": "title", "value": "Dr"},
             {"kind": "given", "value": "Ada"},
             {"kind": "given2", "value": "King"},

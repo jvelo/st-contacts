@@ -310,25 +310,29 @@ def test_token_round_trips(user):
     contact = factories.ContactFactory(owner=user)
     seq = journal_seq(contact.pk)
     token = storage.make_sync_token(user, seq)
-    assert token == f"urn:contacts:sync:{user.organization_id}:{seq}"
+    assert token == f"urn:contacts:sync:1.en:{user.organization_id}:{seq}"
     assert storage.parse_sync_token(user, token) == seq
 
 
 @pytest.mark.parametrize(
-    "suffix",
+    "tail",
     [
-        "",
-        ":",
-        ":x",
-        ":-1",
-        ":1.5",
-        f":{2**70}",
-        ":2",  # ahead of the organization's counter
+        "1.en:{org}",
+        "1.en:{org}:",
+        "1.en:{org}:x",
+        "1.en:{org}:-1",
+        "1.en:{org}:1.5",
+        f"1.en:{{org}}:{2**70}",
+        "1.en:{org}:2",  # ahead of the organization's counter
+        "{org}:1",  # no card format
+        "{org}:1.en:1",  # the parts in another order
+        "1.fr:{org}:1",  # another language
+        "0.en:{org}:1",  # another version
     ],
 )
-def test_unusable_tokens_parse_to_nothing(user, suffix):
+def test_unusable_tokens_parse_to_nothing(user, tail):
     factories.ContactFactory(owner=user)  # counter at 1
-    token = f"urn:contacts:sync:{user.organization_id}{suffix}"
+    token = "urn:contacts:sync:" + tail.format(org=user.organization_id)
     assert storage.parse_sync_token(user, token) is None
 
 

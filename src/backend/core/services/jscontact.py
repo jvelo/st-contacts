@@ -19,7 +19,7 @@ Conformance notes:
 from django.conf import settings
 
 from core.enums import Scope
-from core.models import FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS
+from core.services.exports import form_of_address_abbreviation
 
 VERSION = "1.0"
 
@@ -96,7 +96,7 @@ def contact_card(contact):
         for field, kind in _NAME_COMPONENTS
         if value(field)
     ]
-    if honorific := FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS.get(form_of_address):
+    if honorific := form_of_address_abbreviation(form_of_address):
         # The form of address comes before the honorific prefix, as in a vCard N.
         components.insert(0, {"kind": "title", "value": honorific})
     if components:

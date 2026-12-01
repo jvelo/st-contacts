@@ -264,13 +264,6 @@ class FormOfAddress(models.TextChoices):
     UNSPECIFIED = "", "Not stated"
 
 
-# The French honorific of each form of address. The exports write it in
-# the vCard N prefix and in the JSContact name components.
-FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS = {
-    FormOfAddress.MR.value: "M.",
-    FormOfAddress.MS.value: "Mme",
-}
-
 # Honorifics read as a form of address, from a vCard N prefix or a CSV
 # cell, lowercased. Abbreviations with another meaning in another language
 # are not read: "Fr." is Frau in German and Father in English. "Sr." is

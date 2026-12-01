@@ -29,6 +29,7 @@ from django.db.models import Max, OuterRef, Prefetch, Q, Subquery
 from core.enums import Scope
 from core.models import Contact, ContactGroup, ContactLabel
 from core.services.vcf_service import (
+    card_format,
     card_uid,
     ref_uids,
     serialize_contact,
@@ -259,6 +260,7 @@ def etag_for(card):
         if getattr(card, "overlay_of_id", None) and card.overlay_of is not None:
             stamps.append(card.overlay_of.updated_at)
         marker = ":".join(stamp.isoformat() for stamp in stamps if stamp)
+    marker += f":{card_format()}"
     digest = hashlib.sha256(f"{card.pk}:{marker}".encode()).hexdigest()[:32]
     return f'"{digest}"'
 
@@ -322,9 +324,11 @@ def render_card(user, book, card):
 
 # --- sync-collection -------------------------------------------------
 
-# ``urn:contacts:sync:<organization id>:<seq>``, where seq is a
-# change-journal number (see carddav.models). Journal numbers are counted
-# per organization, so the token names the organization it counts in.
+# ``urn:contacts:sync:<card format>:<organization id>:<seq>``, where seq is
+# a change-journal number (see carddav.models). Journal numbers are counted
+# per organization, so the token names the organization it counts in. A
+# token of another card format (``vcf_service.card_format``) is refused, so
+# the client syncs all the cards again.
 SYNC_TOKEN_PREFIX = "urn:contacts:sync:"  # noqa: S105  (a URN, not a secret)
 
 # A number over the journal's bigint column would make the delta query
@@ -334,19 +338,23 @@ MAX_SYNC_SEQ = 2**63 - 1
 
 def make_sync_token(user, seq):
     """The token standing for journal number *seq* in *user*'s organization."""
-    return f"{SYNC_TOKEN_PREFIX}{user.organization_id}:{seq}"
+    return f"{SYNC_TOKEN_PREFIX}{card_format()}:{user.organization_id}:{seq}"
 
 
 def parse_sync_token(user, token):
     """The journal number in *token*, or None when it is not usable here.
 
-    Refused: anything malformed, a token from another organization, and a
-    number this organization has not reached (it was not issued here).
+    Refused: anything malformed, a token from another organization or of
+    another card format, and a number this organization has not reached
+    (it was not issued here).
     """
     if not token or not token.startswith(SYNC_TOKEN_PREFIX):
         return None
-    organization_id, _, raw_seq = token[len(SYNC_TOKEN_PREFIX) :].rpartition(":")
-    if organization_id != str(user.organization_id):
+    fields = token[len(SYNC_TOKEN_PREFIX) :].split(":")
+    if len(fields) != 3:
+        return None
+    fmt, organization_id, raw_seq = fields
+    if (fmt, organization_id) != (card_format(), str(user.organization_id)):
         return None
     try:
         seq = int(raw_seq)

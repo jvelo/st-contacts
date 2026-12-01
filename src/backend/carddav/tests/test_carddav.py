@@ -18,6 +18,7 @@ import pytest
 
 from core import factories, models
 from core.enums import ChannelScope
+from core.services import vcf_service
 from core.services.vcf_service import parse_vcf
 
 from carddav import storage, views
@@ -453,6 +454,20 @@ def test_etag_changes_when_contact_changes(auth, user):
     assert first != second
 
 
+def test_a_new_export_language_changes_the_card_and_its_etag(auth, user, settings):
+    contact = factories.ContactFactory(
+        owner=user, full_name="Ada", family_name="Lovelace", form_of_address="ms"
+    )
+    url = f"{PERSONAL}{contact.id}.vcf"
+    settings.LANGUAGE_CODE = "fr-fr"
+    french = get(auth, url)
+    settings.LANGUAGE_CODE = "en-us"
+    english = get(auth, url)
+    assert "\r\nN:Lovelace;;;Mme;\r\n" in french.content.decode()
+    assert "\r\nN:Lovelace;;;Ms;\r\n" in english.content.decode()
+    assert french["ETag"] != english["ETag"]
+
+
 def test_card_path_with_extra_segments_is_404(auth, user):
     contact = factories.ContactFactory(owner=user, full_name="Ada")
     assert get(auth, f"{PERSONAL}{contact.id}.vcf/extra").status_code == 404
@@ -753,6 +768,49 @@ def test_stale_sync_token_forces_resync(auth, user):
     assert sync(auth, PERSONAL, fresh)[0].status_code == 207
 
 
+def test_a_new_export_language_forces_a_resync(auth, user, settings):
+    factories.ContactFactory(owner=user)
+    settings.LANGUAGE_CODE = "fr-fr"
+    _first, token = sync(auth, PERSONAL)
+    french_ctag = ctag(auth)
+    settings.LANGUAGE_CODE = "en-us"
+    assert ctag(auth) != french_ctag
+
+    response, _ = sync(auth, PERSONAL, token)
+    assert response.status_code == 403
+    assert conditions(response) == [D("valid-sync-token")]
+
+
+def test_a_new_card_format_version_changes_etags_and_forces_a_resync(
+    auth, user, monkeypatch
+):
+    contact = factories.ContactFactory(owner=user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    etag = get(auth, url)["ETag"]
+    _first, token = sync(auth, PERSONAL)
+    monkeypatch.setattr(vcf_service, "CARD_FORMAT_VERSION", 2)
+
+    assert get(auth, url)["ETag"] != etag
+    response, _ = sync(auth, PERSONAL, token)
+    assert response.status_code == 403
+    assert conditions(response) == [D("valid-sync-token")]
+
+
+@pytest.mark.parametrize("language", ["fr", "fr-FR", "de-de"])
+def test_a_language_with_the_same_text_keeps_etags_and_tokens(
+    auth, user, settings, language
+):
+    contact = factories.ContactFactory(owner=user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    settings.LANGUAGE_CODE = "fr-fr"
+    etag = get(auth, url)["ETag"]
+    _first, token = sync(auth, PERSONAL)
+    settings.LANGUAGE_CODE = language
+
+    assert get(auth, url)["ETag"] == etag
+    assert sync(auth, PERSONAL, token)[0].status_code == 207
+
+
 def test_a_colleagues_purge_keeps_my_token_valid(auth, user):
     _first, token = sync(auth, PERSONAL)
     colleague = factories.UserFactory(organization=user.organization)
@@ -808,11 +866,11 @@ def test_malformed_sync_tokens_are_refused_not_crashed(auth, user):
     organization = user.organization_id
     for token in (
         "urn:contacts:sync:",
-        f"urn:contacts:sync:{organization}:",
-        f"urn:contacts:sync:{organization}:not-a-number",
-        f"urn:contacts:sync:{organization}:{2**70}",
-        f"urn:contacts:sync:{organization}:-1",
-        f"urn:contacts:sync:{organization}:1757900000.123",
+        f"urn:contacts:sync:1.en:{organization}:",
+        f"urn:contacts:sync:1.en:{organization}:not-a-number",
+        f"urn:contacts:sync:1.en:{organization}:{2**70}",
+        f"urn:contacts:sync:1.en:{organization}:-1",
+        f"urn:contacts:sync:1.en:{organization}:1757900000.123",
     ):
         response, _ = sync(auth, PERSONAL, token)
         assert response.status_code == 403, token

@@ -13,19 +13,21 @@ property name, so parse -> serialize -> parse is stable:
   extra TYPE values, ADR components, a list of values in one N component,
   more ORG units) as a "shadow" line. Serialization writes the shadow back
   instead of rebuilding the line, as long as it still decodes to the
-  column's current value; once the column is edited it is ignored;
+  column's current value; once the column is edited it is ignored. A line
+  equal to the rebuilt line is not kept. Thus an N honorific in the export
+  language follows a later change of that language;
 - later instances of a single-column property (a second ORG, NOTE, ...)
   verbatim, written back after the modeled lines.
 
 Mappings: FN <-> full_name; N <-> family_name, given_name, middle_name,
-form_of_address (``M.``/``Mme``) plus honorific_prefix, honorific_suffix; KIND or
-Apple's X-ABShowAs <-> kind; NICKNAME <-> nickname; ORG <-> company and
-department; PHOTO <-> photo; CATEGORIES <-> the owner's labels (parsed
-as ``label_names``). GRAMGENDER is not modeled: it does not give a form
-of address, and stays a raw line. A card with only FN keeps it whole:
-splitting it would misfile single names, multi-word family names and
-family-name-first orders. A row without an owner has no labels:
-its stored CATEGORIES lines are written back verbatim.
+form_of_address (an honorific in the export language) plus honorific_prefix,
+honorific_suffix; KIND or Apple's X-ABShowAs <-> kind; NICKNAME <->
+nickname; ORG <-> company and department; PHOTO <-> photo; CATEGORIES <->
+the owner's labels (parsed as ``label_names``). GRAMGENDER is not modeled:
+it does not give a form of address, and stays a raw line. A card with only
+FN keeps it whole: splitting it would misfile single names, multi-word
+family names and family-name-first orders. A row without an owner has no
+labels: its stored CATEGORIES lines are written back verbatim.
 """
 
 import base64
@@ -41,11 +43,11 @@ from vobject.base import VObjectError
 
 from core.models import (
     FORM_OF_ADDRESS_ALIASES,
-    FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS,
     NAME_PARTS,
     ContactKind,
     compose_name,
 )
+from core.services.exports import export_language, form_of_address_abbreviation
 from core.utils import decode_text
 from core.validators import validate_photo
 
@@ -82,6 +84,20 @@ _PHOTO_MAGIC = (
 _KINDS = frozenset(ContactKind.values) - {""}
 
 FOLD_AT = 75  # octets, RFC 2426 section 2.6
+
+# The version of the vCard text of the contact and group cards. Increase it
+# when the text of an unchanged card changes. Then the CardDAV ETags and
+# sync tokens change, and the clients download all the cards again.
+CARD_FORMAT_VERSION = 1
+
+
+def card_format():
+    """The version of the card text, such as ``1.fr``.
+
+    It holds CARD_FORMAT_VERSION and the export language. Two settings that
+    give the same text, such as ``fr`` and ``fr-fr``, give the same value.
+    """
+    return f"{CARD_FORMAT_VERSION}.{export_language()}"
 
 
 class InvalidVCardError(ValueError):
@@ -301,7 +317,7 @@ def _encode(name, item):
         return f"{name}:{_escape(item)}"
     if name == "N":
         prefixes = (
-            FRENCH_FORM_OF_ADDRESS_ABBREVIATIONS.get(item["form_of_address"], ""),
+            form_of_address_abbreviation(item["form_of_address"]),
             item["honorific_prefix"],
         )
         components = (
