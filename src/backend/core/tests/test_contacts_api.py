@@ -709,3 +709,16 @@ def test_search_uses_the_trigram_index(user):
 
     assert "contacts_contact_search_trgm" in plan
     assert queryset.count() == 1
+
+
+def test_an_organization_sorts_under_its_name_not_its_contact_person(user):
+    """The name parts of an organization are its contact person."""
+    contact = factories.ContactFactory(
+        owner=user,
+        kind="org",
+        full_name="Médiathèque de Brigny",
+        given_name="Hélène",
+        family_name="Durand",
+    )
+    assert contact.sort_key == "médiathèque de brigny"
+    assert "durand" in contact.search_text

@@ -3,6 +3,7 @@
  * are known), coordinates, organization, labels, notes.
  */
 
+import clsx from "clsx";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,7 +27,7 @@ import {
   useLabels,
   useUpdateContact,
 } from "../../hooks/useContactsQueries";
-import { composedNameOf } from "../../utils";
+import { composedNameOf, isOrganization } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import type { Contact, ContactPayload, TypedValue } from "../../types";
 
@@ -191,6 +192,7 @@ export const ContactFormModal = ({
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const initial: Partial<Contact> = contact ?? {};
+  const [isOrg, setIsOrg] = useState(isOrganization(initial));
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
   const [givenName, setGivenName] = useState(initial.given_name ?? "");
@@ -218,8 +220,40 @@ export const ContactFormModal = ({
     family_name: familyName,
     honorific_suffix: honorificSuffix,
   });
-  // An emptied custom name falls back to the parts, as the server does.
-  const displayedName = (isFullNameCustom ? fullName.trim() : "") || composedName;
+  // An emptied custom name falls back to the parts, as the server does. An
+  // organization uses the full name as it is.
+  const displayedName = isOrg
+    ? fullName.trim()
+    : (isFullNameCustom ? fullName.trim() : "") || composedName;
+
+  // The name state of the person when the user selects an organization.
+  const [personName, setPersonName] = useState<{
+    fullName: string;
+    isFullNameCustom: boolean;
+    organizationName: string;
+  } | null>(null);
+
+  const switchToOrganization = () => {
+    if (isOrg) return;
+    // Keep the name the user sees as the organization's name.
+    setPersonName({ fullName, isFullNameCustom, organizationName: displayedName });
+    setFullName(displayedName);
+    setIsFullNameCustom(true);
+    setIsOrg(true);
+  };
+
+  const switchToPerson = () => {
+    if (!isOrg) return;
+    // Restore the person name, unless the user edited the organization name.
+    if (personName?.organizationName === fullName) {
+      setFullName(personName.fullName);
+      setIsFullNameCustom(personName.isFullNameCustom);
+    } else {
+      setIsFullNameCustom(true);
+    }
+    setPersonName(null);
+    setIsOrg(false);
+  };
   const [company, setCompany] = useState(contact?.company ?? "");
   const [department, setDepartment] = useState(contact?.department ?? "");
   const [jobTitle, setJobTitle] = useState(contact?.job_title ?? "");
@@ -260,9 +294,14 @@ export const ContactFormModal = ({
   const handleSave = async () => {
     setError(null);
     const payload: ContactPayload = {
-      // An organization contact carries no labels (they are per user).
+      // Shared contacts carry no per-user labels.
       ...(isOrgContact ? {} : { label_ids: labelIds }),
       ...(isEdit || forkSourceId ? {} : { is_org_contact: isOrgContact }),
+      // The form sends the kind only on a change, so a stated kind stays.
+      // A person has no stated kind, as in Apple Contacts.
+      ...(isOrg === isOrganization(initial)
+        ? {}
+        : { kind: (isOrg ? "org" : "") as ContactPayload["kind"] }),
       form_of_address: formOfAddress as ContactPayload["form_of_address"],
       honorific_prefix: honorificPrefix.trim(),
       given_name: givenName.trim(),
@@ -343,6 +382,7 @@ export const ContactFormModal = ({
             familyName={familyName}
             photo={photo}
             size="lg"
+            organization={isOrg}
           />
           <input
             ref={photoInputRef}
@@ -370,7 +410,46 @@ export const ContactFormModal = ({
           </div>
         </div>
 
-        <h3 className="contact-form__section">{t("contacts.form.identity")}</h3>
+        <div className="contact-form__section-header">
+          <h3 id="contact-form-identity" className="contact-form__section">
+            {t("contacts.form.identity")}
+          </h3>
+          <div
+            className="contact-form__kind"
+            role="radiogroup"
+            aria-labelledby="contact-form-identity"
+          >
+            {[false, true].map((organization) => (
+              <label
+                key={String(organization)}
+                className={clsx("contact-form__kind-option", {
+                  "contact-form__kind-option--selected": organization === isOrg,
+                })}
+              >
+                <input
+                  type="radio"
+                  name="contact-kind"
+                  checked={organization === isOrg}
+                  data-testid={organization ? "contact-kind-org" : "contact-kind-individual"}
+                  onChange={organization ? switchToOrganization : switchToPerson}
+                />
+                {t(organization ? "contacts.form.kinds.org" : "contacts.form.kinds.individual")}
+              </label>
+            ))}
+          </div>
+        </div>
+        {isOrg && (
+          <>
+            <Input
+              label={`${t("contacts.form.orgName")} *`}
+              value={fullName}
+              fullWidth
+              data-testid="contact-full-name"
+              onChange={(event) => setFullName(event.target.value)}
+            />
+            <h4 className="contact-form__subsection">{t("contacts.form.contactPerson")}</h4>
+          </>
+        )}
         <div className="contact-form__names">
           <Select
             className="contact-form__form-of-address"
@@ -416,13 +495,16 @@ export const ContactFormModal = ({
                 onChange={(event) => setHonorificSuffix(event.target.value)}
               />
             </div>
-            <Input
-              label={t("contacts.form.nickname")}
-              value={nickname}
-              fullWidth
-              data-testid="contact-nickname"
-              onChange={(event) => setNickname(event.target.value)}
-            />
+            {/* The nickname of an organization (an acronym) is not a name of its contact person. */}
+            {!isOrg && (
+              <Input
+                label={t("contacts.form.nickname")}
+                value={nickname}
+                fullWidth
+                data-testid="contact-nickname"
+                onChange={(event) => setNickname(event.target.value)}
+              />
+            )}
           </>
         ) : (
           <div>
@@ -438,19 +520,21 @@ export const ContactFormModal = ({
             </Button>
           </div>
         )}
-        <Input
-          label={`${t("contacts.form.fullName")} *`}
-          text={t("contacts.form.fullNameHint")}
-          value={isFullNameCustom ? fullName : composedName}
-          fullWidth
-          data-testid="contact-full-name"
-          onChange={(event) => {
-            setFullName(event.target.value);
-            setIsFullNameCustom(true);
-          }}
-          // Left empty: follow the parts again.
-          onBlur={() => setIsFullNameCustom(!!fullName.trim())}
-        />
+        {!isOrg && (
+          <Input
+            label={`${t("contacts.form.fullName")} *`}
+            text={t("contacts.form.fullNameHint")}
+            value={isFullNameCustom ? fullName : composedName}
+            fullWidth
+            data-testid="contact-full-name"
+            onChange={(event) => {
+              setFullName(event.target.value);
+              setIsFullNameCustom(true);
+            }}
+            // Left empty: follow the parts again.
+            onBlur={() => setIsFullNameCustom(!!fullName.trim())}
+          />
+        )}
 
         <h3 className="contact-form__section">{t("contacts.form.coordinates")}</h3>
         <TypedValueRows
@@ -483,10 +567,12 @@ export const ContactFormModal = ({
           testId="contact-url"
         />
 
-        <h3 className="contact-form__section">{t("contacts.form.organization")}</h3>
+        <h3 className="contact-form__section">
+          {t(isOrg ? "contacts.form.parentOrganization" : "contacts.form.organization")}
+        </h3>
         <div className="contact-form__names">
           <Input
-            label={t("contacts.form.company")}
+            label={t(isOrg ? "contacts.form.parentCompany" : "contacts.form.company")}
             value={company}
             data-testid="contact-company"
             onChange={(event) => setCompany(event.target.value)}
@@ -497,12 +583,15 @@ export const ContactFormModal = ({
             onChange={(event) => setDepartment(event.target.value)}
           />
         </div>
-        <Input
-          label={t("contacts.form.jobTitle")}
-          value={jobTitle}
-          fullWidth
-          onChange={(event) => setJobTitle(event.target.value)}
-        />
+        {/* An organization has no job title. Save keeps a value from an import. */}
+        {!isOrg && (
+          <Input
+            label={t("contacts.form.jobTitle")}
+            value={jobTitle}
+            fullWidth
+            onChange={(event) => setJobTitle(event.target.value)}
+          />
+        )}
 
         {!isOrgContact && <h3 className="contact-form__section">{t("contacts.labels.title")}</h3>}
         <div className="contact-form__labels" hidden={isOrgContact}>

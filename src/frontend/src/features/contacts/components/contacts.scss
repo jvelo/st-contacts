@@ -456,6 +456,43 @@ $radius: 4px;
   }
 }
 
+.contact-avatar-badged {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+
+  // The badge center sits 1px outside the circle, at 45 degrees:
+  // offset = 0.293 * avatar radius - badge radius - 1px.
+  &__badge {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid var(--c--contextuals--border--surface--primary);
+    border-radius: 50%;
+    background-color: var(--c--contextuals--background--semantic--neutral--secondary);
+    color: var(--c--contextuals--content--semantic--neutral--secondary);
+    box-shadow: 0 0 0 1.5px var(--c--contextuals--background--surface--primary);
+
+    &--sm {
+      right: -2.5px;
+      bottom: -2.5px;
+      width: 10px;
+      height: 10px;
+      border: none;
+      box-shadow: 0 0 0 1px var(--c--contextuals--background--surface--primary);
+    }
+
+    &--lg {
+      right: -3.6px;
+      bottom: -3.6px;
+      width: 24px;
+      height: 24px;
+    }
+  }
+}
+
 .group-icon {
   display: inline-flex;
   align-items: center;
@@ -1012,6 +1049,59 @@ $radius: 4px;
     font-size: var(--c--globals--font--sizes--sm);
     font-weight: 700;
     color: $text;
+  }
+
+  &__subsection {
+    margin: var(--c--globals--spacings--3xs) 0 0;
+    font-size: var(--c--globals--font--sizes--xs);
+    font-weight: 600;
+    color: $text-muted;
+  }
+
+  &__section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c--globals--spacings--xs);
+    margin-top: var(--c--globals--spacings--xs);
+
+    > .contact-form__section {
+      margin: 0;
+    }
+  }
+
+  // A compact segmented control: a person is the usual case.
+  &__kind {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid $border;
+    border-radius: $radius;
+  }
+
+  &__kind-option {
+    position: relative;
+    padding: 1px var(--c--globals--spacings--xs);
+    border-radius: 3px;
+    font-size: var(--c--globals--font--sizes--xs);
+    color: $text-muted;
+    cursor: pointer;
+
+    > input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--c--contextuals--border--semantic--brand--primary);
+      outline-offset: 1px;
+    }
+
+    &--selected {
+      background-color: var(--c--contextuals--background--semantic--neutral--tertiary);
+      color: $text;
+      font-weight: 600;
+    }
   }
 
   &__hint {

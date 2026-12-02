@@ -54,6 +54,10 @@ describe("name helpers", () => {
   it("files a contact under its family name, else its displayed name", () => {
     expect(sortNameOf({ family_name: "Siou", display_name: "Alban Siou" })).toBe("Siou");
     expect(sortNameOf({ family_name: "", display_name: "Médiathèque" })).toBe("Médiathèque");
+    // The family name of an organization is its contact person.
+    expect(sortNameOf({ kind: "org", family_name: "Durand", display_name: "Médiathèque" })).toBe(
+      "Médiathèque",
+    );
   });
 
   it("splits the displayed name around the family name", () => {
@@ -152,6 +156,7 @@ describe("honorificOf", () => {
   it("maps forms of address to the translated honorific keys", () => {
     expect(honorificOf(t, { form_of_address: "mr" })).toBe("contacts.form.honorifics.mr");
     expect(honorificOf(t, { form_of_address: "ms" })).toBe("contacts.form.honorifics.ms");
+    expect(honorificOf(t, { kind: "org", form_of_address: "ms" })).toBe("");
     expect(honorificOf(t, { form_of_address: "" })).toBe("");
     expect(honorificOf(t, {})).toBe("");
   });

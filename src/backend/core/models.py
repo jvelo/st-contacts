@@ -881,9 +881,10 @@ class Contact(BaseModel):
         ]
         search_text = build_search_text(*parts)
         # Filed under the family name when there is one, like a paper
-        # directory; otherwise under the displayed name.
+        # directory; otherwise under the displayed name. An organization
+        # goes under its name: its name parts are its contact person.
         family_name = self.merged_value("family_name")
-        if family_name:
+        if family_name and self.merged_value("kind") != ContactKind.ORG:
             sort_name = compose_name(
                 family_name,
                 self.merged_value("given_name"),

@@ -4,13 +4,24 @@
 
 import type { TFunction } from "i18next";
 
-/** Localized honorific ("Mr" / "M." / "Dhr.") for the form of address of a contact. */
-export const honorificOf = (t: TFunction, contact: { form_of_address?: string | null }) =>
-  contact.form_of_address === "mr"
+/** Whether a contact stands for an organization, not a person. */
+export const isOrganization = (contact: { kind?: string | null }) => contact.kind === "org";
+
+/**
+ * Localized honorific ("Mr" / "M." / "Dhr.") for the form of address of a
+ * person. An organization has none.
+ */
+export const honorificOf = (
+  t: TFunction,
+  contact: { kind?: string | null; form_of_address?: string | null },
+) => {
+  if (isOrganization(contact)) return "";
+  return contact.form_of_address === "mr"
     ? t("contacts.form.honorifics.mr")
     : contact.form_of_address === "ms"
       ? t("contacts.form.honorifics.ms")
       : "";
+};
 
 /**
  * Whether a contact may join a group: a shared group only takes contacts
@@ -49,9 +60,15 @@ export const composedNameOf = (contact: NameParts) =>
 export const structuredNameOf = (contact: NameParts) =>
   composeName(contact.honorific_prefix, composedNameOf(contact));
 
-/** What the list files a contact under: its family name, else its name. */
-export const sortNameOf = (contact: { family_name?: string; display_name: string }) =>
-  contact.family_name?.trim() || contact.display_name;
+/**
+ * What the list files a contact under: its family name, else its name. An
+ * organization goes under its name: its name parts are its contact person.
+ */
+export const sortNameOf = (contact: {
+  kind?: string | null;
+  family_name?: string;
+  display_name: string;
+}) => (!isOrganization(contact) && contact.family_name?.trim()) || contact.display_name;
 
 /**
  * Split a displayed name around its family name, to emphasize the part

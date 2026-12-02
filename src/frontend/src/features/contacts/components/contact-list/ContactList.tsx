@@ -25,7 +25,7 @@ import { useContactsList, useLabels, useRestoreContact } from "../../hooks/useCo
 import { useContactsModals } from "../../modals";
 import { filtersFromSearch, type ContactsSearch } from "../../navigation";
 import type { ContactListItem } from "../../types";
-import { sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
+import { isOrganization, sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { LabelBadge } from "../labels/LabelBadge";
 
@@ -131,7 +131,9 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
 
 /** The name, with the family name the list is sorted on in bold. */
 const ContactRowName = ({ contact }: { contact: ContactListItem }) => {
-  const parts = splitAroundFamilyName(contact.display_name, contact.family_name);
+  const parts = isOrganization(contact)
+    ? null
+    : splitAroundFamilyName(contact.display_name, contact.family_name);
   return (
     <span className="contact-row__name">
       {parts ? (
@@ -272,6 +274,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
                         givenName={contact.given_name}
                         familyName={contact.family_name}
                         photo={contact.photo}
+                        organization={isOrganization(contact)}
                       />
                       <ContactRowName contact={contact} />
 
