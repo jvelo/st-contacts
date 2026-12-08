@@ -58,7 +58,7 @@ def counters(result):
     return {
         key: value
         for key, value in result.items()
-        if key not in ("error_details", "groups")
+        if key not in ("error_details", "groups", "ignored_columns")
     }
 
 

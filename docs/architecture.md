@@ -119,7 +119,10 @@ The REST paths on this page are relative to `/api/v1.0/`.
   nothing, and each import adds it. Trashed contacts count as matches, and
   a matched trashed contact is restored. The import rejects a card that
   breaks a rule of a REST create: a name and valid values. The result
-  of the task gives the reason. vCard `CATEGORIES` become labels, except the
+  of the task gives the reason. A CSV file with no known column fails
+  with the reason `no_known_column`. The result names the CSV columns
+  that have data but that the import does not read (`ignored_columns`).
+  vCard `CATEGORIES` become labels, except the
   system groups of a Google Contacts export (`myContacts` is dropped,
   `starred` makes a favorite; same for the CSV `Labels` column), and group
   cards (Apple's `X-ADDRESSBOOKSERVER-KIND:group`, or vCard 4 `KIND:group`)

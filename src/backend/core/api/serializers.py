@@ -702,6 +702,7 @@ class ImportErrorDetailSerializer(serializers.Serializer):  # pylint: disable=ab
     reason = serializers.ChoiceField(
         choices=[
             "unreadable",
+            "no_known_column",
             "no_name",
             "invalid_email",
             "invalid_phone",
@@ -723,6 +724,10 @@ class ImportResultSerializer(serializers.Serializer):  # pylint: disable=abstrac
     total = serializers.IntegerField()
     groups = serializers.IntegerField(help_text="Groups imported from group cards.")
     error_details = ImportErrorDetailSerializer(many=True)
+    ignored_columns = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="Header names of the CSV columns that have data but are not read.",
+    )
 
 
 class TaskStatusSerializer(serializers.Serializer):  # pylint: disable=abstract-method

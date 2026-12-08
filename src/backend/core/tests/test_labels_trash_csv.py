@@ -16,7 +16,7 @@ from rest_framework.test import APIClient
 
 from core import factories, models
 from core.authentication.backends import OIDCAuthenticationBackend
-from core.services.csv_service import parse_csv
+from core.services.csv_service import parse_csv, parse_csv_file
 from core.tasks import import_contacts, import_contacts_task
 
 pytestmark = pytest.mark.django_db
@@ -490,6 +490,41 @@ def test_google_system_groups_are_not_imported_as_labels(user):
     assert contact.favorited_by.filter(pk=user.pk).exists()
 
 
+def test_csv_google_cell_with_several_values_gives_several_entries():
+    (card,), errors = parse_csv(
+        "First Name,E-mail 1 - Label,E-mail 1 - Value,E-mail 2 - Label,"
+        "E-mail 2 - Value,Phone 1 - Label,Phone 1 - Value,"
+        "Website 1 - Label,Website 1 - Value\n"
+        "Ada,* Home,ada@example.org,Other,ada@perso.example ::: ada@old.example,"
+        "Mobile,+33 6 39 98 56 78 ::: +33 6 00 00 00 00,"
+        "Profile,https://a.example ::: https://b.example\n"
+    )
+    assert errors == 0
+    assert card["emails"] == [
+        {"type": "home", "value": "ada@example.org"},
+        {"type": "other", "value": "ada@perso.example"},
+        {"type": "other", "value": "ada@old.example"},
+    ]
+    assert card["phones"] == [
+        {"type": "cell", "value": "+33 6 39 98 56 78"},
+        {"type": "cell", "value": "+33 6 00 00 00 00"},
+    ]
+    assert [url["value"] for url in card["urls"]] == [
+        "https://a.example",
+        "https://b.example",
+    ]
+
+
+def test_csv_url_with_bare_colons_stays_one_value():
+    (card,), errors = parse_csv(
+        "Nom,Site web\nAda,https://example.org/ords/f?p=100:1:::NO:::\n"
+    )
+    assert errors == 0
+    assert [url["value"] for url in card["urls"]] == [
+        "https://example.org/ords/f?p=100:1:::NO:::"
+    ]
+
+
 OUTLOOK_CSV = (
     "Title,First Name,Last Name,Suffix,Company,Department,Job Title,"
     "Business Street,Business City,Business Postal Code,Business Country/Region,"
@@ -595,6 +630,17 @@ def test_csv_unreadable_rows_give_one_log_record(csv_log):
     assert not cards
     assert errors == 1000
     assert len(csv_log.records) == 1
+
+
+def test_csv_names_the_unread_columns_that_have_data():
+    _cards, ignored, errors = parse_csv_file(
+        "prenom,nom,Birthday,Empty,,Website 1 - Value\n"
+        "Ada,Lovelace,1815-12-10,,x,https://ada.example\n"
+        "Alan,Turing,,,,\n"
+    )
+
+    assert ignored == ["Birthday"]
+    assert errors == 0
 
 
 def test_csv_failed_rows_give_one_traceback(csv_log, monkeypatch):
@@ -786,7 +832,7 @@ def test_import_task_reports_a_parser_crash_as_failure(client, user, monkeypatch
     def explode(_data):
         raise ValueError("boom")
 
-    monkeypatch.setattr("core.services.csv_service.parse_csv", explode)
+    monkeypatch.setattr("core.services.csv_service.parse_csv_file", explode)
     response = client.post(
         f"{CONTACTS_URL}import-csv/",
         {"file": io.BytesIO(SAMPLE_CSV.encode())},
@@ -810,6 +856,27 @@ def test_import_task_status_reports_success(client, user):
 
     assert status["status"] == "SUCCESS"
     assert status["result"]["imported"] == 2
+
+
+def test_import_task_reports_a_file_without_a_known_column(client, user):
+    response = client.post(
+        f"{CONTACTS_URL}import-csv/",
+        {"file": io.BytesIO("Liste des invités\nmardi 14h\n".encode())},
+        format="multipart",
+    )
+    status = client.get(f"/api/v1.0/tasks/{response.json()['task_id']}/").json()
+
+    assert status["status"] == "FAILURE"
+    assert status["result"]["error_details"] == [
+        {"entry": None, "name": "", "reason": "no_known_column"}
+    ]
+
+
+def test_import_result_names_the_unread_columns(user):
+    result = import_contacts(user, "csv", b"prenom,nom,Birthday\nAda,Lovelace,1815\n")
+
+    assert result["imported"] == 1
+    assert result["ignored_columns"] == ["Birthday"]
 
 
 def test_import_task_does_not_carry_the_file(client, user, monkeypatch):

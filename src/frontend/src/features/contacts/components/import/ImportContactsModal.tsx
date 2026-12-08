@@ -50,7 +50,10 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
     onClose();
   };
 
-  const summary = result?.result;
+  // A failed import has a result too, but its counts mean nothing.
+  const summary = result?.status === "SUCCESS" ? result.result : undefined;
+  const failureReason = result?.result?.error_details?.[0]?.reason;
+  const ignoredColumns = summary?.ignored_columns ?? [];
 
   return (
     <Modal
@@ -91,7 +94,10 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
               type="file"
               accept=".vcf,.vcard,.csv,text/vcard,text/csv"
               data-testid="import-file-input"
-              onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                setSelectedFile(event.target.files?.[0] ?? null);
+                setResult(null);
+              }}
               style={{ display: "none" }}
             />
             <Button
@@ -123,12 +129,20 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
         )}
 
         {result?.status === "FAILURE" && (
-          <Alert type={VariantType.ERROR}>{t("contacts.import.error")}</Alert>
+          <Alert type={VariantType.ERROR} data-testid="import-failure">
+            {failureReason === "no_known_column"
+              ? t("contacts.import.noKnownColumn")
+              : t("contacts.import.error")}
+          </Alert>
         )}
 
         {summary && (
           <Alert
-            type={summary.errors > 0 ? VariantType.WARNING : VariantType.SUCCESS}
+            type={
+              summary.errors > 0 || ignoredColumns.length > 0
+                ? VariantType.WARNING
+                : VariantType.SUCCESS
+            }
             data-testid="import-result"
           >
             {t("contacts.import.result", {
@@ -139,6 +153,12 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
             {summary.groups > 0 &&
               ` ${t("contacts.import.resultGroups", { count: summary.groups })}`}
           </Alert>
+        )}
+
+        {ignoredColumns.length > 0 && (
+          <p className="contact-form__hint" data-testid="import-ignored-columns">
+            {t("contacts.import.ignoredColumns", { columns: ignoredColumns.join(", ") })}
+          </p>
         )}
 
         {summary && summary.error_details && summary.error_details.length > 0 && (

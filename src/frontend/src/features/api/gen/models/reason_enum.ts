@@ -6,6 +6,7 @@
 
 /**
  * * `unreadable` - unreadable
+ * * `no_known_column` - no_known_column
  * * `no_name` - no_name
  * * `invalid_email` - invalid_email
  * * `invalid_phone` - invalid_phone
@@ -18,6 +19,7 @@ export type ReasonEnum = (typeof ReasonEnum)[keyof typeof ReasonEnum];
 
 export const ReasonEnum = {
   unreadable: "unreadable",
+  no_known_column: "no_known_column",
   no_name: "no_name",
   invalid_email: "invalid_email",
   invalid_phone: "invalid_phone",

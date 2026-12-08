@@ -16,4 +16,6 @@ export interface ImportResult {
   /** Groups imported from group cards. */
   groups: number;
   error_details: ImportErrorDetail[];
+  /** Header names of the CSV columns that have data but are not read. */
+  ignored_columns: string[];
 }
