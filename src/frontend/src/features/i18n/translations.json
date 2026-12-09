@@ -81,7 +81,8 @@
           "contacts": "Contacts",
           "groups": "Groups",
           "favorites": "Favorites",
-          "trash": "Trash"
+          "trash": "Trash",
+          "otherContacts": "Other contacts"
         },
         "sidebar": {
           "navigation": "Address book",
@@ -299,6 +300,14 @@
           "deleteForeverNamed": "Delete {{name}} forever",
           "banner": "This contact is in the trash.",
           "retention": "Contacts in the trash are permanently deleted after {{days}} days."
+        },
+        "otherContacts": {
+          "notice": "People you wrote to, shared with or invited in other apps, who are not in your contacts. Apps suggest them to you.",
+          "empty": "No other contacts.",
+          "add": "Add to contacts",
+          "addNamed": "Add {{name}} to contacts",
+          "delete": "Delete",
+          "deleteNamed": "Delete {{name}}"
         },
         "import": {
           "title": "Import contacts",
@@ -553,7 +562,8 @@
           "contacts": "Contacts",
           "groups": "Groupes",
           "favorites": "Favoris",
-          "trash": "Corbeille"
+          "trash": "Corbeille",
+          "otherContacts": "Autres contacts"
         },
         "sidebar": {
           "navigation": "Carnet d'adresses",
@@ -771,6 +781,14 @@
           "deleteForeverNamed": "Supprimer définitivement {{name}}",
           "banner": "Ce contact est dans la corbeille.",
           "retention": "Les contacts de la corbeille sont supprimés définitivement après {{days}} jours."
+        },
+        "otherContacts": {
+          "notice": "Les personnes à qui vous avez écrit, partagé ou envoyé une invitation dans les autres applications, et qui ne sont pas dans vos contacts. Les applications vous les suggèrent.",
+          "empty": "Aucun autre contact.",
+          "add": "Ajouter aux contacts",
+          "addNamed": "Ajouter {{name}} aux contacts",
+          "delete": "Supprimer",
+          "deleteNamed": "Supprimer {{name}}"
         },
         "import": {
           "title": "Importer des contacts",
@@ -1025,7 +1043,8 @@
           "contacts": "Contacten",
           "groups": "Groepen",
           "favorites": "Favorieten",
-          "trash": "Prullenbak"
+          "trash": "Prullenbak",
+          "otherContacts": "Andere contacten"
         },
         "sidebar": {
           "navigation": "Adresboek",
@@ -1243,6 +1262,14 @@
           "deleteForeverNamed": "{{name}} definitief verwijderen",
           "banner": "Dit contact staat in de prullenbak.",
           "retention": "Contacten in de prullenbak worden na {{days}} dagen definitief verwijderd."
+        },
+        "otherContacts": {
+          "notice": "Mensen naar wie u schreef, met wie u deelde of die u uitnodigde in andere apps, en die niet in uw contacten staan. Apps stellen ze aan u voor.",
+          "empty": "Geen andere contacten.",
+          "add": "Toevoegen aan contacten",
+          "addNamed": "{{name}} toevoegen aan contacten",
+          "delete": "Verwijderen",
+          "deleteNamed": "{{name}} verwijderen"
         },
         "import": {
           "title": "Contacten importeren",

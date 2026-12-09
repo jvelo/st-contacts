@@ -330,6 +330,11 @@ $radius: 4px;
 
 /* --- Contact list ------------------------------------------------------- */
 
+.other-contacts {
+  height: 100%;
+  overflow-y: auto;
+}
+
 .contact-list {
   &__notice {
     margin: 0 var(--c--globals--spacings--base) var(--c--globals--spacings--xs);
@@ -392,6 +397,12 @@ $radius: 4px;
   &__name {
     @include ellipsis;
     font-size: var(--c--globals--font--sizes--ml);
+  }
+
+  &__email {
+    @include ellipsis;
+    color: $text-muted;
+    font-size: var(--c--globals--font--sizes--sm);
   }
 
   &__actions {

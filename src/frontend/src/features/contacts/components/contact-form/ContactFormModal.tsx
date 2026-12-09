@@ -173,6 +173,8 @@ interface ContactFormModalProps {
    * to pre-fill the form.
    */
   forkSourceId?: string;
+  /** Values of a new contact, when `contact` is null. */
+  prefill?: Partial<Contact>;
   onSaved?: (contact: Contact) => void;
 }
 
@@ -181,6 +183,7 @@ export const ContactFormModal = ({
   contact,
   onClose,
   forkSourceId,
+  prefill,
   onSaved,
 }: ContactFormModalProps) => {
   const { t } = useTranslation();
@@ -191,7 +194,7 @@ export const ContactFormModal = ({
   const { labels } = useLabels();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const initial: Partial<Contact> = contact ?? {};
+  const initial: Partial<Contact> = contact ?? prefill ?? {};
   const [isOrg, setIsOrg] = useState(isOrganization(initial));
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
@@ -261,7 +264,7 @@ export const ContactFormModal = ({
   const [photo, setPhoto] = useState(contact?.photo ?? "");
   const [labelIds, setLabelIds] = useState<string[]>(contact?.label_ids ?? []);
   const [emails, setEmails] = useState<TypedValue[]>(
-    contact?.emails?.length ? contact.emails : [{ type: "work", value: "" }],
+    initial.emails?.length ? initial.emails : [{ type: "work", value: "" }],
   );
   const [phones, setPhones] = useState<TypedValue[]>(
     contact?.phones?.length ? contact.phones : [{ type: "work", value: "" }],

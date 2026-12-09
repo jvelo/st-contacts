@@ -14,8 +14,16 @@ import { SettingsModal } from "./components/settings/SettingsModal";
 import type { Contact, ContactGroup, ContactListItem } from "./types";
 
 type ModalState =
-  /** `forkSourceId`: edit a local copy of that read-only contact. */
-  | { kind: "contact-form"; contact: Contact | null; forkSourceId?: string }
+  /**
+   * `forkSourceId`: edit a local copy of that read-only contact.
+   * `prefill`: the values of a new contact (an other contact to add).
+   */
+  | {
+      kind: "contact-form";
+      contact: Contact | null;
+      forkSourceId?: string;
+      prefill?: Partial<Contact>;
+    }
   | { kind: "delete-contact"; contact: Contact | ContactListItem; permanent: boolean }
   | { kind: "share-contact"; contact: Contact }
   | { kind: "group-form"; group?: ContactGroup }
@@ -45,6 +53,7 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
           isOpen
           contact={modal.contact}
           forkSourceId={modal.forkSourceId}
+          prefill={modal.prefill}
           onClose={close}
           onSaved={(saved) =>
             void navigate({

@@ -3,6 +3,7 @@ export * from "./config/config";
 export * from "./contacts/contacts";
 export * from "./groups/groups";
 export * from "./labels/labels";
+export * from "./other-contacts/other-contacts";
 export * from "./tasks/tasks";
 export * from "./users/users";
 export * from "./models";
