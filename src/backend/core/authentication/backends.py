@@ -66,12 +66,13 @@ def get_or_create_organization(external_id, name=""):
 def _move_user_data(user, old_org_id, new_org):
     """Carry *user*'s own address book over to *new_org*.
 
-    Personal contacts, groups and user channels follow the user. Overlays
-    of rows from the old organization, and links to its rows (group
-    memberships, favorites), are dropped: those rows are no longer visible.
+    Personal contacts (collected rows included), groups and user channels
+    follow the user. Overlays of rows from the old organization, and links
+    to its rows (group memberships, favorites), are dropped: those rows are
+    no longer visible.
     """
     Contact.objects.filter(owner=user, overlay_of__organization_id=old_org_id).delete()
-    Contact.objects.filter(owner=user).update(organization=new_org)
+    Contact.all_objects.filter(owner=user).update(organization=new_org)
     ContactGroup.objects.filter(owner=user).update(organization=new_org)
     ContactGroupMembership.objects.filter(group__owner=user).exclude(
         contact__organization=new_org
