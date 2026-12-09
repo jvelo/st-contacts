@@ -253,6 +253,10 @@ happened**, so the ranking reflects real shares and messages, not clicks.
 - **Items by uid**: for an app whose user picked from `GET /search/`; send
   the card's `uid` back as is. Contacts, groups and other contacts alike:
   their ids are random UUIDs, so a uid matches at most one of them.
+  The uid of an other contact identifies the suggestion as it is now, not
+  a person. When the address becomes a contact, that uid matches nothing.
+  So for a card with `numerique.gouv.fr:isOther`, send its address
+  (`email`, and `name`) instead. An app never needs to keep that uid.
 - **Items by address** (`email`): for an app that only knows addresses
   (Messages, Calendars). Contacts finds the row behind it: a contact the user
   sees with that address, their own cards before the organization's, then a
@@ -264,7 +268,10 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   in `OTHER_CONTACTS_KINDS` create one (not `email_received`: anyone can
   send an email); the other kinds only add to an existing one. `name` names
   a new other contact. When a contact that the user sees gets the address,
-  the other contact goes away and the contact gets its score.
+  the other contact goes away and the contact gets its score. Contacts
+  identifies an other contact by the user and the normalized address
+  (lower case). The report of an address and this merge do not run at the
+  same time, so no score is lost or counted twice.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
 item is exactly one `uid` or one `email` (with an optional `name`). Uids the user can't see are
