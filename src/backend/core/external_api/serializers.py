@@ -269,7 +269,7 @@ class InteractionItemSerializer(serializers.Serializer):
     uid = serializers.CharField(
         required=False, help_text='A card uid ("urn:uuid:…") from the search.'
     )
-    email = serializers.EmailField(required=False)
+    email = serializers.EmailField(required=False, max_length=254)
     name = serializers.CharField(
         required=False,
         allow_blank=True,

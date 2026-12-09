@@ -1,14 +1,16 @@
 """Other contacts: unknown addresses kept from interactions, in the search."""
 
 import datetime
+import threading
 
+from django.db import connection, transaction
 from django.utils import timezone
 
 import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models
-from core.services import handles
+from core.services import handles, interactions
 
 from .conftest import card_email, card_id, card_name, contact, uid, vendor
 
@@ -342,3 +344,52 @@ def test_add_as_contact_takes_the_other_contact_over(api, user):
     assert interaction.score == pytest.approx(5.0)
     assert interaction.count == 2
     assert vendor(response.json(), "isOrg") is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_add_as_contact_waits_for_a_report_of_the_address(api, user):
+    """A report holds the address, then refers to the user: no deadlock."""
+    outcome = {}
+
+    def add():
+        try:
+            outcome["status"] = api.post(
+                ADD, {"email": "sam@example.org"}, format="json"
+            ).status_code
+        finally:
+            connection.close()
+
+    with transaction.atomic():
+        models.lock_addresses(models.HandleKind.EMAIL, ["sam@example.org"])
+        thread = threading.Thread(target=add)
+        thread.start()
+        thread.join(0.5)
+        assert thread.is_alive()
+        interactions.record(
+            user,
+            "email_sent",
+            [{"type": interactions.EMAIL, "value": "sam@example.org"}],
+        )
+    thread.join(10)
+
+    assert outcome == {"status": 201}
+    assert not models.CollectedHandle.objects.exists()
+    assert models.Interaction.objects.get().count == 2
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+def test_an_address_too_long_to_keep_is_refused(messages_api):
+    """The address of an other contact has at most 254 characters."""
+    address = f"{'a' * 64}@{'b' * 60}.{'c' * 60}.{'d' * 60}.{'e' * 10}.org"
+    assert len(address) > 254
+
+    response = messages_api.post(
+        INTERACTIONS,
+        {"kind": "email_sent", "items": [{"email": address}]},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert not models.CollectedHandle.objects.exists()

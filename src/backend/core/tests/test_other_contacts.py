@@ -207,6 +207,45 @@ def test_an_organization_contact_takes_the_handles_of_its_members(user):
     assert models.Interaction.objects.filter(contact=shared).count() == 2
 
 
+def _shared_with_overlay(user, overlay_emails):
+    """An organization contact and *user*'s overlay of it.
+
+    With *overlay_emails*, the overlay overrides the addresses.
+    """
+    shared = factories.ContactFactory(
+        owner=None, organization=user.organization, scope=Scope.ORGANIZATION
+    )
+    models.Contact.objects.create(
+        owner=user,
+        organization=user.organization,
+        overlay_of=shared,
+        emails=[{"type": "", "value": email} for email in overlay_emails],
+        overridden_fields=["emails"] if overlay_emails else [],
+    )
+    return shared
+
+
+def test_an_overlay_that_overrides_the_addresses_keeps_the_handle(user):
+    _handle(user, "sam@example.org")
+    shared = _shared_with_overlay(user, ["other@example.org"])
+
+    shared.emails = [{"type": "", "value": "sam@example.org"}]
+    shared.save()
+
+    assert models.CollectedHandle.objects.filter(user=user).exists()
+
+
+def test_an_overlay_that_keeps_the_addresses_takes_the_handle(user):
+    _handle(user, "sam@example.org")
+    shared = _shared_with_overlay(user, [])
+
+    shared.emails = [{"type": "", "value": "sam@example.org"}]
+    shared.save()
+
+    assert not models.CollectedHandle.objects.exists()
+    assert models.Interaction.objects.get().contact == shared
+
+
 def test_any_save_takes_the_other_contact_over(user):
     """The Django admin, a shell or a script save through the model too."""
     _handle(user, "sam@example.org")

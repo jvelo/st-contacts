@@ -1518,7 +1518,7 @@ class CollectedHandle(BaseModel):
     @classmethod
     def _absorb(cls, contacts):
         by_address = defaultdict(list)
-        owners, organizations = set(), set()
+        owners, organization_contacts = set(), []
         for contact in contacts:
             if contact.deleted_at is not None:
                 continue
@@ -1527,27 +1527,32 @@ class CollectedHandle(BaseModel):
             if contact.scope == Scope.PERSONAL:
                 owners.add(contact.owner_id)
             else:
-                organizations.add(contact.organization_id)
+                organization_contacts.append(contact)
         if not by_address:
             return 0
         lock_addresses(HandleKind.EMAIL, by_address)
         handles = (
             cls.objects.filter(
                 models.Q(user_id__in=owners)
-                | models.Q(user__organization_id__in=organizations),
+                | models.Q(
+                    user__organization_id__in={
+                        contact.organization_id for contact in organization_contacts
+                    }
+                ),
                 kind=HandleKind.EMAIL,
                 value__in=by_address,
             )
             .select_related("user")
             .prefetch_related("interactions")
         )
+        overlays = _overlays(organization_contacts, {h.user_id for h in handles})
         merged = 0
         for handle in handles:
             target = next(
                 (
                     contact
                     for contact in by_address[handle.value]
-                    if _sees(handle.user, contact)
+                    if _takes(handle, contact, overlays)
                 ),
                 None,
             )
@@ -1566,11 +1571,37 @@ class CollectedHandle(BaseModel):
         return merged
 
 
-def _sees(user, contact):
-    """Whether *user* sees *contact* in their address book."""
+def _overlays(contacts, user_ids):
+    """The overlays of *contacts* by the users *user_ids*.
+
+    Keyed by owner and contact. Each overlay reads the fields it does not
+    override from the contact as it is now.
+    """
+    by_pk = {contact.pk: contact for contact in contacts}
+    overlays = {}
+    for overlay in Contact.objects.filter(
+        overlay_of_id__in=by_pk, owner_id__in=user_ids
+    ):
+        overlay.overlay_of = by_pk[overlay.overlay_of_id]
+        overlays[(overlay.owner_id, overlay.overlay_of_id)] = overlay
+    return overlays
+
+
+def _takes(handle, contact, overlays):
+    """Whether *contact* takes *handle*: its user sees the contact at its address.
+
+    A user with an overlay of an organization contact sees the overlay. A
+    trashed overlay takes nothing.
+    """
+    user = handle.user
     if contact.scope == Scope.PERSONAL:
         return contact.owner_id == user.pk
-    return contact.organization_id == user.organization_id
+    if contact.organization_id != user.organization_id:
+        return False
+    overlay = overlays.get((user.pk, contact.pk))
+    if overlay is None:
+        return True
+    return overlay.deleted_at is None and handle.value in overlay.email_values
 
 
 class InteractionQuerySet(models.QuerySet):
