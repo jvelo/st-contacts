@@ -213,6 +213,8 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     skipped_names, ignored_columns, ignored_column_count}``. Parser exceptions propagate to the
     caller.
     """
+    from core.models import Contact  # noqa: PLC0415
+    from core.services import handles  # noqa: PLC0415
     from core.services.csv_service import parse_csv_file  # noqa: PLC0415
     from core.services.vcf_service import (  # noqa: PLC0415
         parse_vcf_file,
@@ -245,6 +247,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
             {"entry": None, "line": None, "name": "", "reason": "unreadable"}
         )
     skipped_names = []
+    imported_ids = []
 
     for index, fields in enumerate(cards):
         line = fields.pop("line", None)
@@ -253,6 +256,8 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
             user, fields, uid, known, scope
         )
         counts[outcome] += 1
+        if outcome == "imported":
+            imported_ids.append(contact_id)
         if outcome == "rejected":
             if len(details) < MAX_ERROR_DETAILS:
                 details.append(
@@ -275,6 +280,9 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
                 int(90 * (index + 1) / total),
                 {"message": f"Imported {counts['imported']}/{total} contacts..."},
             )
+
+    # The imported addresses leave the user's other contacts in one pass.
+    handles.absorb(Contact.objects.filter(pk__in=imported_ids))
 
     result = {
         "imported": counts["imported"],

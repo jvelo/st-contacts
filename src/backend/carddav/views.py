@@ -17,6 +17,7 @@ Writes are checked with ``Contact.is_writable`` and validated by the REST
 Group cards (for devices set up with groups) are written as the user's
 own groups, with the members their UIDs name.
 """
+# pylint: disable=too-many-lines
 
 import logging
 import uuid
@@ -34,6 +35,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from core.api.serializers import ContactSerializer
 from core.models import Channel, Contact, ContactGroup, ContactLabel
+from core.services import handles
 from core.services.vcf_service import (
     PENDING_MEMBERS,
     InvalidVCardError,
@@ -747,6 +749,8 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             return card
         if has_categories:
             self._record_categories()
+        if not is_group:
+            handles.absorb([card])
 
         response = HttpResponse(status=204 if live is not None else 201)
         card.refresh_from_db()

@@ -1,0 +1,257 @@
+"""Other contacts in the web app: list, delete, and the address book writes.
+
+An other contact (``Handle``) goes away when a contact the user sees gets
+its address: its score moves to the contact.
+"""
+
+# pylint: disable=missing-function-docstring,redefined-outer-name,unused-argument
+
+import datetime
+
+from django.utils import timezone
+
+import pytest
+from rest_framework.test import APIClient
+
+from core import factories, models
+from core.enums import Scope
+from core.services import handles
+from core.tasks import import_contacts
+
+pytestmark = pytest.mark.django_db
+
+URL = "/api/v1.0/other-contacts/"
+CONTACTS_URL = "/api/v1.0/contacts/"
+
+
+@pytest.fixture
+def user():
+    return factories.UserFactory()
+
+
+@pytest.fixture
+def client(user):
+    client = APIClient()
+    client.force_login(user)
+    return client
+
+
+def _handle(user, address, *, name="", score=1.0, days_ago=0):
+    handle = handles.find(user, address, name=name, create=True)
+    models.Interaction.add(
+        user,
+        handle=handle,
+        weight=score,
+        count=1,
+        at=timezone.now() - datetime.timedelta(days=days_ago),
+    )
+    return handle
+
+
+def _contact(user, *emails, **fields):
+    return factories.ContactFactory(
+        owner=user,
+        emails=[{"type": "work", "value": email} for email in emails],
+        **fields,
+    )
+
+
+# List and delete
+
+
+def test_anonymous_cannot_list_other_contacts():
+    assert APIClient().get(URL).status_code == 401
+
+
+def test_list_by_rank(client, user):
+    _handle(user, "rare@example.org", name="Rare", score=0.5)
+    _handle(user, "often@example.org", score=4.0)
+    _handle(user, "old@example.org", score=4.0, days_ago=120)
+
+    response = client.get(URL)
+
+    assert response.status_code == 200
+    assert response.json()["results"] == [
+        {
+            "id": str(models.Handle.objects.get(value="often@example.org").pk),
+            "name": "",
+            "email": "often@example.org",
+        },
+        {
+            "id": str(models.Handle.objects.get(value="rare@example.org").pk),
+            "name": "Rare",
+            "email": "rare@example.org",
+        },
+        {
+            "id": str(models.Handle.objects.get(value="old@example.org").pk),
+            "name": "",
+            "email": "old@example.org",
+        },
+    ]
+
+
+def test_list_filters_with_q(client, user):
+    _handle(user, "sam@example.org", name="Sam Stranger")
+    _handle(user, "ann@example.org")
+
+    response = client.get(URL, {"q": "strang"})
+
+    assert [row["email"] for row in response.json()["results"]] == ["sam@example.org"]
+
+
+def test_list_shows_only_the_users_own(client, user):
+    _handle(factories.UserFactory(organization=user.organization), "x@example.org")
+
+    assert client.get(URL).json()["results"] == []
+
+
+def test_delete_removes_the_other_contact_and_its_score(client, user):
+    handle = _handle(user, "sam@example.org")
+
+    assert client.delete(f"{URL}{handle.pk}/").status_code == 204
+
+    assert not models.Handle.objects.exists()
+    assert not models.Interaction.objects.exists()
+
+
+def test_cannot_delete_another_users(client, user):
+    handle = _handle(factories.UserFactory(), "sam@example.org")
+
+    assert client.delete(f"{URL}{handle.pk}/").status_code == 404
+    assert models.Handle.objects.exists()
+
+
+def test_no_other_write(client, user):
+    handle = _handle(user, "sam@example.org")
+
+    assert client.post(URL, {"email": "a@b.org"}, format="json").status_code == 405
+    assert client.patch(f"{URL}{handle.pk}/", {"name": "x"}).status_code == 405
+
+
+# Promotion: a contact gets the address
+
+
+def test_web_create_takes_the_other_contact_over(client, user):
+    _handle(user, "sam@example.org", score=3.0)
+
+    response = client.post(
+        CONTACTS_URL,
+        {
+            "full_name": "Sam",
+            "emails": [{"type": "work", "value": "Sam@Example.org"}],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201, response.content
+    assert not models.Handle.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert str(interaction.contact_id) == response.json()["id"]
+    assert (interaction.score, interaction.count) == (pytest.approx(3.0), 1)
+
+
+def test_web_update_takes_the_other_contact_over(client, user):
+    sam = _contact(user, "old@example.org", full_name="Sam")
+    _handle(user, "sam@example.org", score=2.0, days_ago=30)
+    models.Interaction.record(user, contact=sam, weight=1.0)
+
+    response = client.patch(
+        f"{CONTACTS_URL}{sam.pk}/",
+        {"emails": [{"type": "work", "value": "sam@example.org"}]},
+        format="json",
+    )
+
+    assert response.status_code == 200, response.content
+    assert not models.Handle.objects.exists()
+    interaction = models.Interaction.objects.get()
+    # The handle's score, decayed by one half-life, joins the contact's.
+    assert interaction.score == pytest.approx(2.0, rel=1e-3)
+    assert interaction.count == 2
+
+
+def test_restore_takes_the_other_contact_over(client, user):
+    sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
+    _handle(user, "sam@example.org")
+
+    assert client.post(f"{CONTACTS_URL}{sam.pk}/restore/").status_code == 200
+
+    assert not models.Handle.objects.exists()
+    assert models.Interaction.objects.get().contact == sam
+
+
+def test_a_trashed_contact_does_not_take_it(user):
+    sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
+    _handle(user, "sam@example.org")
+
+    assert handles.absorb([sam]) == 0
+    assert models.Handle.objects.exists()
+
+
+def test_an_organization_contact_takes_the_handles_of_its_members(user):
+    colleague = factories.UserFactory(organization=user.organization)
+    stranger = factories.UserFactory()
+    for each in (user, colleague, stranger):
+        _handle(each, "sam@example.org")
+    shared = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        scope=Scope.ORGANIZATION,
+        emails=[{"type": "", "value": "sam@example.org"}],
+    )
+
+    assert handles.absorb([shared]) == 2
+
+    assert list(models.Handle.objects.values_list("user", flat=True)) == [stranger.pk]
+    assert models.Interaction.objects.filter(contact=shared).count() == 2
+
+
+def test_a_personal_contact_takes_only_its_owners_handle(user):
+    colleague = factories.UserFactory(organization=user.organization)
+    _handle(colleague, "sam@example.org")
+
+    assert handles.absorb([_contact(user, "sam@example.org")]) == 0
+    assert models.Handle.objects.get().user == colleague
+
+
+def test_import_takes_the_other_contacts_over(user):
+    _handle(user, "ada@example.org")
+    _handle(user, "kept@example.org")
+    data = (
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\nEMAIL:ADA@example.org\r\nEND:VCARD\r\n"
+    ).encode()
+
+    result = import_contacts(user, "vcf", data)
+
+    assert result["imported"] == 1
+    assert list(models.Handle.objects.values_list("value", flat=True)) == [
+        "kept@example.org"
+    ]
+    assert models.Interaction.objects.get(contact__isnull=False).contact.full_name == (
+        "Ada"
+    )
+
+
+def test_import_does_not_match_other_contacts(user):
+    """An other contact is no contact: the import creates the card."""
+    _handle(user, "ada@example.org", name="Ada")
+    data = b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\nEMAIL:ada@example.org\r\nEND:VCARD\r\n"
+
+    assert import_contacts(user, "vcf", data)["imported"] == 1
+
+
+# Out of the address book
+
+
+def test_other_contacts_stay_out_of_the_address_book(client, user):
+    _handle(user, "sam@example.org", name="Sam Stranger")
+
+    assert client.get(CONTACTS_URL).json()["count"] == 0
+    assert client.get(CONTACTS_URL, {"q": "sam"}).json()["count"] == 0
+    assert (
+        "sam@example.org"
+        not in client.get(f"{CONTACTS_URL}export-vcf/").content.decode()
+    )
+    assert (
+        "sam@example.org"
+        not in client.get(f"{CONTACTS_URL}export-csv/").content.decode()
+    )
