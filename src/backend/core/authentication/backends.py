@@ -4,12 +4,12 @@ import logging
 
 from django.conf import settings
 from django.core.exceptions import SuspiciousOperation, ValidationError
-from django.db import transaction
 
 from lasuite.oidc_login.backends import (
     OIDCAuthenticationBackend as LaSuiteOIDCAuthenticationBackend,
 )
 
+from core import locks
 from core.entitlements import EntitlementsUnavailableError, get_user_entitlements
 from core.enums import ChannelScopeLevel
 from core.models import (
@@ -20,6 +20,7 @@ from core.models import (
     ContactLabel,
     DuplicateEmailError,
     Organization,
+    User,
 )
 
 logger = logging.getLogger(__name__)
@@ -121,11 +122,35 @@ def resolve_organization(user, claims, entitlements=None):
             user.organization_id,
             org.pk,
         )
-        with transaction.atomic():
-            old_org_id = user.organization_id
+        # The resource server resolves the organization inside its own
+        # transaction: the move then runs once it commits.
+        locks.after_transaction(lambda: _move_user(user, org))
+
+
+def _move_user(user, org):
+    """Move *user* and their address book to *org*, in the write boundary.
+
+    The boundary holds the locks of both organizations (``core.locks``).
+    The user's organization is read again under the locks: a concurrent
+    login may have moved the user already.
+    """
+    old_org_id = user.organization_id
+    while True:
+        with locks.organization_write(old_org_id, org.pk):
+            current = (
+                User.objects.filter(pk=user.pk)
+                .values_list("organization_id", flat=True)
+                .get()
+            )
+            if current == old_org_id:
+                user.organization = org
+                user.save(update_fields=["organization", "updated_at"])
+                _move_user_data(user, old_org_id, org)
+                return
+        if current == org.pk:
             user.organization = org
-            user.save(update_fields=["organization", "updated_at"])
-            _move_user_data(user, old_org_id, org)
+            return
+        old_org_id = current
 
 
 class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):

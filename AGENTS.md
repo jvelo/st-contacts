@@ -93,6 +93,14 @@ make test-front         # vitest
 - Tests run in the hermetic `backend-test` compose service (only
   `backend.defaults`, never `backend.local`); use `bin/pytest`.
 - Channel API keys are hashed at rest; raw keys are returned exactly once.
+- Writes to contacts, groups, labels and interactions run in the write
+  boundary (`core/locks.py`): `organization_write` or `user_write` opens the
+  transaction and locks the organization first. Read the rows to change
+  inside it. A bulk update that changes addresses, overlays, scope, owner
+  or trash must also journal the cards it changes (`carddav.signals`).
+- The card a user knows under an email address comes from
+  `core.services.address_book.find`, with the overlay and trash rules of
+  the search (`ContactQuerySet.personal_book`, `organization_book`).
 - Ruff line length 88; pylint must stay at 10.0; frontend must pass
   `pnpm run format && pnpm run lint` (`lint` includes `ts:check`).
 - When you upgrade the backend Python or uv, keep the uv version of

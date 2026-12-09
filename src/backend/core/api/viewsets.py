@@ -27,7 +27,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 
-from core import models
+from core import locks, models
 from core.authentication.channel import resolve_acting_user
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
@@ -258,6 +258,47 @@ class ActingUserMixin:
         return context
 
 
+def writes(handler):
+    """Run the view *handler* in the write boundary (``core.locks``).
+
+    The boundary is that of the acting user's organization. The handler
+    reads the rows it writes once it holds the lock.
+    """
+
+    @functools.wraps(handler)
+    def wrapper(view, request, *args, **kwargs):
+        with locks.user_write(getattr(view, "acting_user", request.user)):
+            return handler(view, request, *args, **kwargs)
+
+    return wrapper
+
+
+class WriteBoundaryMixin:
+    """Runs the create, update and destroy handlers in the write boundary.
+
+    The overrides have no docstring: the API schema keeps the descriptions
+    of the viewset.
+    """
+
+    # pylint: disable=missing-function-docstring
+
+    @writes
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
+    @writes
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    @writes
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
+
+    @writes
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
+
+
 @extend_schema_view(
     list=extend_schema(
         parameters=[
@@ -288,7 +329,12 @@ class ActingUserMixin:
         ]
     ),
 )
-class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelViewSet):
+class ContactViewSet(
+    ActingUserMixin,
+    WriteBoundaryMixin,
+    SerializerPerActionMixin,
+    viewsets.ModelViewSet,
+):
     """CRUD for contacts: the user's own, and their organization's.
 
     Visible rows are the acting user's personal contacts plus their
@@ -402,6 +448,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
 
     @extend_schema(request=None, responses=serializers.ContactSerializer)
     @action(detail=True, methods=["post"], url_path="fork")
+    @writes
     def fork(self, request, pk=None):  # pylint: disable=unused-argument
         """Create (or return) the acting user's local overlay of a contact.
 
@@ -481,6 +528,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
 
     @extend_schema(request=None, responses={201: serializers.ContactSerializer})
     @action(detail=True, methods=["post"], url_path="share")
+    @writes
     def share(self, request, pk=None):  # pylint: disable=unused-argument
         """Copy one of the user's contacts into the organization's address book.
 
@@ -539,6 +587,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
 
     @extend_schema(request=None, responses=serializers.ContactSerializer)
     @action(detail=True, methods=["post"], url_path="restore")
+    @writes
     def restore(self, request, pk=None):  # pylint: disable=unused-argument
         """Restore a contact from the corbeille."""
         contact = self.get_object()
@@ -682,7 +731,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         return http_response
 
 
-class ContactLabelViewSet(viewsets.ModelViewSet):
+class ContactLabelViewSet(WriteBoundaryMixin, viewsets.ModelViewSet):
     """CRUD for the user's labels (libellés).
 
     The predefined set (DEFAULT_LABELS) is seeded when the user is created;
@@ -722,7 +771,7 @@ def _save_or_name_clash(serializer, message):
         raise drf_exceptions.ValidationError({"name": [message]}) from exc
 
 
-class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
+class ContactGroupViewSet(ActingUserMixin, WriteBoundaryMixin, viewsets.ModelViewSet):
     """CRUD for contact groups + membership management.
 
     Groups follow the same visibility rules as contacts: personal groups
@@ -839,6 +888,7 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
     @action(detail=True, methods=["post"], url_path="add-contact")
+    @writes
     def add_contact(self, request, pk=None):  # pylint: disable=unused-argument
         """Add a contact to the group. Body: {"contact_id": <uuid>}.
 
@@ -871,6 +921,7 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
     @action(detail=True, methods=["post"], url_path="remove-contact")
+    @writes
     def remove_contact(self, request, pk=None):  # pylint: disable=unused-argument
         """Remove a contact from the group. Body: {"contact_id": <uuid>}.
 

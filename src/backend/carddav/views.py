@@ -32,6 +32,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
+from core import locks
 from core.api.serializers import ContactSerializer
 from core.models import Channel, Contact, ContactGroup, ContactLabel
 from core.services.vcf_service import (
@@ -42,6 +43,7 @@ from core.services.vcf_service import (
 
 from carddav import groups, storage
 from carddav.auth import AuthError, ForbiddenError, authenticate, check_scope
+from carddav.http import etag_matches
 from carddav.models import CardName
 from carddav.query import UnsupportedFilterError, compile_filter
 from carddav.throttling import (
@@ -113,21 +115,6 @@ def _too_many(throttle):
     response = HttpResponse(status=429)
     response["Retry-After"] = retry_after(throttle)
     return response
-
-
-def _etag_matches(header, etag, *, weak=False):
-    """Whether an If-Match / If-None-Match *header* names *etag*.
-
-    If-None-Match uses the weak comparison (RFC 9110 section 13.1.2), so a
-    ``W/`` prefix is ignored there.
-    """
-    for raw in header.split(","):
-        candidate = raw.strip()
-        if weak:
-            candidate = candidate.removeprefix("W/")
-        if candidate in ("*", etag):
-            return True
-    return False
 
 
 def well_known(request):
@@ -663,14 +650,14 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         etag = storage.etag_for(existing) if existing is not None else None
         if_match = request.headers.get("If-Match")
         if if_match is not None and (
-            existing is None or not _etag_matches(if_match, etag)
+            existing is None or not etag_matches(if_match, etag)
         ):
             return HttpResponse(status=412)
         if_none_match = request.headers.get("If-None-Match")
         if (
             if_none_match is not None
             and existing is not None
-            and _etag_matches(if_none_match, etag, weak=True)
+            and etag_matches(if_none_match, etag, weak=True)
         ):
             if request.method in ("GET", "HEAD"):
                 response = HttpResponse(status=304)
@@ -702,13 +689,13 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         response.content = b""
         return response
 
-    @transaction.atomic
-    def put(self, request, *args, **kwargs):  # noqa: PLR0911  # pylint: disable=too-many-return-statements
+    def put(self, request, *args, **kwargs):
         """Create, replace or restore a card.
 
         A PUT onto a card of the user's own that sits in the corbeille
         restores it with the new content: from the client's side the href
-        is free, and reusing the row keeps its history and labels.
+        is free, and reusing the row keeps its history and labels. The card
+        is found and written in the write boundary (``core.locks``).
         """
         check_scope(self.channel, write=True)
         target = self._card_target()
@@ -723,24 +710,25 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         body = _read_body(request)
         if isinstance(body, HttpResponse):
             return body
+        parsed = self._parse_body(body)
+        if isinstance(parsed, HttpResponse):
+            return parsed
+        with locks.user_write(self.user):
+            return self._put(request, book, name, body, *parsed)
 
+    def _put(self, request, book, name, body, is_group, fields):  # noqa: PLR0913  # pylint: disable=too-many-arguments,too-many-positional-arguments
         existing = storage.find_card(
             self.user, book, name, storage.personal_rows(self.user), self._groups(book)
         )
-        live = (
-            existing
-            if existing is not None and getattr(existing, "deleted_at", None) is None
-            else None
-        )
+        live = existing if getattr(existing, "deleted_at", None) is None else None
         if precondition := self._preconditions(request, live):
             return precondition
         if existing is not None and not existing.is_writable(self.user):
             return HttpResponse(status=403)
+        if existing is not None and storage.is_group(existing) != is_group:
+            # A card does not turn from a contact into a group or back.
+            return _invalid_card()
 
-        parsed = self._parse_body(body, existing)
-        if isinstance(parsed, HttpResponse):
-            return parsed
-        is_group, fields = parsed
         has_categories = not is_group and "label_names" in fields
         card = self._write(request, name, existing, is_group, fields)
         if isinstance(card, HttpResponse):
@@ -767,7 +755,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             return create(request, name, fields)
         return update(request, existing, fields)
 
-    def _parse_body(self, body, existing):
+    def _parse_body(self, body):
         """``(is_group, fields)`` of a PUT body, or the response refusing it."""
         try:
             is_group, fields = parse_one_card(body)
@@ -776,9 +764,6 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             return _invalid_card()
         if is_group and not self._with_groups():
             logger.info("CardDAV PUT refused a group card: groups are off")
-            return _invalid_card()
-        if existing is not None and storage.is_group(existing) != is_group:
-            # A card does not turn from a contact into a group or back.
             return _invalid_card()
         return is_group, fields
 
@@ -937,7 +922,10 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         may edit its shared groups in the web app.
         """
         check_scope(self.channel, write=True)
-        target = self._card_target()
+        with locks.user_write(self.user):
+            return self._delete(request, self._card_target())
+
+    def _delete(self, request, target):
         contact = self._find(*target) if target else None
         if contact is None:
             return HttpResponse(status=404)

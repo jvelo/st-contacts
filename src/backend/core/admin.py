@@ -9,7 +9,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path
 
-from core import models
+from core import locks, models
 from core.enums import ChannelScopeLevel, ChannelType
 
 
@@ -103,18 +103,77 @@ class UserAdmin(auth_admin.UserAdmin):
     search_fields = ("id", "sub", "admin_email", "email", "full_name")
 
 
+class WriteBoundaryAdmin(admin.ModelAdmin):
+    """Runs the admin's writes in the write boundary (``core.locks``).
+
+    The boundary holds the organization of the row, and the one the form
+    moves it to.
+    """
+
+    # The lookup from the row to its organization id.
+    organization_lookup = "organization_id"
+
+    def _organizations_of(self, queryset):
+        return set(queryset.values_list(self.organization_lookup, flat=True))
+
+    def _organizations(self, request, object_id):
+        ids = set()
+        if object_id:
+            try:
+                ids |= self._organizations_of(self.model.objects.filter(pk=object_id))
+            except ValidationError:
+                pass
+        return ids | self._posted_organizations(request)
+
+    def _posted_organizations(self, request):
+        """The organization the form moves the row to."""
+        posted = request.POST.get("organization")
+        return {posted} if posted else set()
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        """Add or change a row in the write boundary."""
+        if request.method != "POST":
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        with locks.organization_write(*self._organizations(request, object_id)):
+            return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def delete_view(self, request, object_id, extra_context=None):
+        """Delete a row in the write boundary."""
+        if request.method != "POST":
+            return super().delete_view(request, object_id, extra_context)
+        with locks.organization_write(*self._organizations(request, object_id)):
+            return super().delete_view(request, object_id, extra_context)
+
+    def delete_queryset(self, request, queryset):
+        """Delete the selected rows in the write boundary."""
+        with locks.organization_write(*self._organizations_of(queryset)):
+            super().delete_queryset(request, queryset)
+
+
 @admin.register(models.ContactLabel)
-class ContactLabelAdmin(admin.ModelAdmin):
+class ContactLabelAdmin(WriteBoundaryAdmin):
     """Admin class for the ContactLabel model."""
 
     list_display = ("name", "color", "owner")
     list_select_related = ("owner",)
     search_fields = ("name",)
     raw_id_fields = ("owner",)
+    organization_lookup = "owner__organization_id"
+
+    def _posted_organizations(self, request):
+        """The organization of the owner the form gives the label to."""
+        try:
+            return set(
+                models.User.objects.filter(pk=request.POST.get("owner")).values_list(
+                    "organization_id", flat=True
+                )
+            )
+        except ValidationError:
+            return set()
 
 
 @admin.register(models.Contact)
-class ContactAdmin(admin.ModelAdmin):
+class ContactAdmin(WriteBoundaryAdmin):
     """Admin class for the Contact model."""
 
     list_display = (
@@ -141,7 +200,7 @@ class ContactGroupMembershipInline(admin.TabularInline):
 
 
 @admin.register(models.ContactGroup)
-class ContactGroupAdmin(admin.ModelAdmin):
+class ContactGroupAdmin(WriteBoundaryAdmin):
     """Admin class for the ContactGroup model."""
 
     list_display = ("name", "owner", "organization", "created_at")

@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from core import locks
 from core.enums import Scope
 from core.task_utils import register_task, set_task_progress
 from core.validators import broken_value_rule, validate_photo
@@ -191,8 +192,7 @@ def _restore_trashed(pks):
     if restored is None:
         return False
     restored.deleted_at = None
-    with transaction.atomic():
-        restored.save(update_fields=["deleted_at", "updated_at"])
+    restored.save(update_fields=["deleted_at", "updated_at"])
     return True
 
 
@@ -249,9 +249,12 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     for index, fields in enumerate(cards):
         line = fields.pop("line", None)
         uid = stored_uid(fields.get("vcard_extra") or {})
-        outcome, contact_id, reason, value = _import_card(
-            user, fields, uid, known, scope
-        )
+        # One write boundary per card: the import does not hold the lock of
+        # the organization for its whole run.
+        with locks.user_write(user):
+            outcome, contact_id, reason, value = _import_card(
+                user, fields, uid, known, scope
+            )
         counts[outcome] += 1
         if outcome == "rejected":
             if len(details) < MAX_ERROR_DETAILS:
@@ -333,9 +336,9 @@ def _import_groups(user, groups, uids, scope=Scope.PERSONAL):
         if not name:
             continue
         wanted = {uid for ref in fields["member_refs"] for uid in ref_uids(ref)}
-        member_ids = {uids[uid] for uid in wanted if uid in uids}
-        member_ids |= _contacts_with_uids(user, wanted - uids.keys(), scope)
-        with transaction.atomic():
+        with locks.user_write(user):
+            member_ids = {uids[uid] for uid in wanted if uid in uids}
+            member_ids |= _contacts_with_uids(user, wanted - uids.keys(), scope)
             group = (
                 _in_scope(ContactGroup, user, scope)
                 .filter(source="", name__iexact=name)

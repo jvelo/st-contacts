@@ -325,6 +325,12 @@ of taking a higher number while a lower one is still in flight. There is
 one counter per organization rather than per collection, so writes in
 unrelated organizations never queue behind each other.
 
+Each write also runs in the write boundary of its organization
+(`core/locks.py`). The boundary takes a lock of the organization at the
+start of the transaction, before the write reads anything. So two writes
+in one organization run one after the other, and they reach the counter
+in the same order.
+
 A `sync-collection` takes the book's high-water mark before reading the
 journal and reports only the changes up to it, so a write landing during
 the request is left for the next sync rather than skipped.

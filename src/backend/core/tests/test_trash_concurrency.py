@@ -38,37 +38,42 @@ def in_thread(target):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_permanent_delete_keeps_a_contact_restored_after_the_read(monkeypatch):
-    """A restore commits after the delete reads the contact, before the lock.
+def test_a_restore_after_the_read_of_a_permanent_delete_waits(monkeypatch):
+    """A restore that starts once the delete has read the contact waits for it.
 
-    The delete must use the current state of the row, not the row it read.
+    The delete reads the contact in the write boundary, so no restore can
+    commit between that read and the delete.
     """
     user = factories.UserFactory()
     contact = factories.ContactFactory(owner=user, deleted_at=timezone.now())
     url = f"{CONTACTS_URL}{contact.id}/"
     original = ContactViewSet._check_writable  # pylint: disable=protected-access
     results = {}
+    restorers = []
 
-    def restore_first(view, row):
+    def restore_after_the_read(view, row):
         original(view, row)
-        if view.action != "destroy" or "restored" in results:
+        if view.action != "destroy" or restorers:
             return
-        in_thread(
-            lambda: results.update(
-                restored=client_for(user).post(f"{url}restore/").status_code
+        restorers.append(
+            in_thread(
+                lambda: results.update(
+                    restored=client_for(user).post(f"{url}restore/").status_code
+                )
             )
-        ).join(10)
+        )
+        restorers[0].join(0.5)
+        assert restorers[0].is_alive()
 
-    monkeypatch.setattr(ContactViewSet, "_check_writable", restore_first)
+    monkeypatch.setattr(ContactViewSet, "_check_writable", restore_after_the_read)
 
     response = client_for(user).delete(f"{url}?permanent=true")
+    restorers[0].join(10)
 
-    assert results == {"restored": 200}
-    assert response.status_code == 400
-    contact.refresh_from_db()
-    assert contact.deleted_at is None
+    assert response.status_code == 204
+    assert results == {"restored": 404}
+    assert not models.Contact.objects.filter(pk=contact.pk).exists()
 
-    models.Contact.objects.all().delete()
     models.User.objects.all().delete()
 
 
