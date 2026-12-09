@@ -768,6 +768,7 @@ class Base(Configuration):
     )
     # Factor on the rank of an other contact in the search: below 1, a saved
     # contact with the same score comes first. The stored score stays whole.
+    # 0 or more.
     OTHER_CONTACTS_RANK_WEIGHT = values.FloatValue(
         0.5, environ_name="OTHER_CONTACTS_RANK_WEIGHT", environ_prefix=None
     )
@@ -855,6 +856,9 @@ class Base(Configuration):
                 "Both OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION and "
                 "OIDC_ALLOW_DUPLICATE_EMAILS cannot be set to True simultaneously. "
             )
+
+        if cls.OTHER_CONTACTS_RANK_WEIGHT < 0:
+            raise ValueError("OTHER_CONTACTS_RANK_WEIGHT must be 0 or more.")
 
         # pylint: disable-next=no-member
         claims = cls.ENTITLEMENTS_BACKEND_PARAMETERS.get("oidc_claims") or []

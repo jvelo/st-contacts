@@ -244,15 +244,18 @@ def test_an_other_contact_with_more_than_twice_the_score_comes_first(api, user):
     assert _emails(api) == ["sam@example.org", "bob@example.org"]
 
 
-def test_the_setting_sets_the_weight(api, user, settings):
-    """At 1, an other contact ranks as a contact with the same score."""
+@pytest.mark.parametrize(
+    ("weight", "first"),
+    [(1.0, "sam@example.org"), (0.5, "bob@example.org"), (0.0, "bob@example.org")],
+)
+def test_the_setting_sets_the_weight(api, user, settings, weight, first):
+    """Sam's 3 counts as 3, 1.5 or 0 against Bob's 2."""
+    settings.OTHER_CONTACTS_RANK_WEIGHT = weight
     bob = contact(user, full_name="Bob", emails=("bob@example.org",))
     models.Interaction.record(user, contact=bob, weight=2.0)
     _handle(user, "sam@example.org", score=3.0)
 
-    assert _emails(api) == ["bob@example.org", "sam@example.org"]
-    settings.OTHER_CONTACTS_RANK_WEIGHT = 1.0
-    assert _emails(api) == ["sam@example.org", "bob@example.org"]
+    assert _emails(api)[0] == first
 
 
 def test_the_weight_leaves_the_stored_score(api, user):
