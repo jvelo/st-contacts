@@ -423,9 +423,9 @@ def test_a_search_runs_a_fixed_number_of_queries(
     for index in range(5):
         group(user, name=f"Marie's team {index}")
 
-    # Auth (user, entitlements) + interactions + 2 books and groups for
-    # each step + member counts: never one query per row.
-    with django_assert_max_num_queries(20):
+    # Auth (user, entitlements) + interactions + 2 books, other contacts
+    # and groups for each step + member counts: never one query per row.
+    with django_assert_max_num_queries(23):
         assert len(_names(api.get(URL, {"q": "mar", "limit": 50}))) == 35
 
 

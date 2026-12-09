@@ -759,6 +759,13 @@ class Base(Configuration):
         environ_name="INTERACTION_KINDS",
         environ_prefix=None,
     )
+    # Kinds of interaction that add an unknown address to the user's other
+    # contacts. An email received is left out: anyone can send one.
+    OTHER_CONTACTS_KINDS = values.ListValue(
+        ["share", "email_sent", "event_invite", "mention"],
+        environ_name="OTHER_CONTACTS_KINDS",
+        environ_prefix=None,
+    )
     # An interaction with more people than this (a mass mailing, a share
     # with a whole team) weighs threshold / n per person.
     INTERACTION_MASS_THRESHOLD = values.PositiveIntegerValue(

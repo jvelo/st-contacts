@@ -1,4 +1,4 @@
-"""Contacts and groups as JSContact cards (RFC 9553).
+"""Contacts, groups and other contacts as JSContact cards (RFC 9553).
 
 The external API speaks JSContact, the IETF's JSON format for contact data,
 so other apps read Contacts with the standard's vocabulary. Only what a
@@ -126,6 +126,20 @@ def contact_card(contact):
         card[vendor("formOfAddress")] = form_of_address
     card[vendor("isOrg")] = contact.scope == Scope.ORGANIZATION
     card[vendor("source")] = contact.source
+    return card
+
+
+def handle_card(handle):
+    """*handle* (an other contact) as a JSContact card of an individual.
+
+    ``isOther`` tells it apart from a contact.
+    """
+    card = _card(handle.pk, INDIVIDUAL)
+    card["name"] = {"full": handle.display_name}
+    card["emails"] = {"e1": {"address": handle.value, "pref": 1}}
+    card[vendor("isOrg")] = False
+    card[vendor("source")] = ""
+    card[vendor("isOther")] = True
     return card
 
 

@@ -28,6 +28,11 @@ docs/resource_server.md, "Performance".
 numbers, not the job title, notes or addresses
 (``core.utils.build_search_text``). So "mai" also finds everyone whose
 company is "Mairie de Brigny".
+
+The user's other contacts (``core.models.Handle``: addresses they
+interacted with but have no contact for) are individuals too: they join
+the contacts in every queue but the favorites, matched on their name and
+address.
 """
 
 from dataclasses import dataclass
@@ -42,6 +47,7 @@ from core.utils import fold
 
 CONTACT = "contact"
 GROUP = "group"
+HANDLE = "handle"
 KINDS = (CONTACT, GROUP)
 
 # Interactions considered for ranking, most recent first. A pick older
@@ -169,6 +175,11 @@ def group_book(user):
     return models.ContactGroup.objects.visible_to(user).only(*GROUP_FIELDS)
 
 
+def handle_book(user):
+    """The user's other contacts."""
+    return models.Handle.objects.filter(user=user)
+
+
 def with_members_count(groups, user):
     """Annotate ``members_count``: visible, non-trashed members.
 
@@ -194,7 +205,7 @@ def with_members_count(groups, user):
 
 
 def _sort_key(kind, row):
-    return row.sort_key if kind == CONTACT else row.name.lower()
+    return row.name.lower() if kind == GROUP else row.sort_key
 
 
 class _Search:
@@ -206,7 +217,7 @@ class _Search:
         self.kinds = kinds
         self.limit = limit
         self.results = []  # (kind, row), in order
-        self.taken = {CONTACT: set(), GROUP: set()}
+        self.taken = {CONTACT: set(), GROUP: set(), HANDLE: set()}
         self.own_email = (user.email or "").strip().lower()
 
     @property
@@ -241,9 +252,10 @@ class _Search:
         """Rows matching a condition, alphabetical, at most ``missing``.
 
         Shared by steps 2, 3 and 4. *condition_for(kind)* gives the filter
-        for each kind. The personal book, the organization book and the
-        groups are queried apart, each read in order and stopped after
-        ``size`` rows, then the three short lists are merged.
+        for each kind, or None to skip the kind. The personal book, the
+        organization book, the other contacts and the groups are queried
+        apart, each read in order and stopped after ``size`` rows, then the
+        short lists are merged.
         """
         size = self.missing + SELF_MARGIN
         rows = []
@@ -253,11 +265,18 @@ class _Search:
                 rows += [
                     (CONTACT, row) for row in matches.order_by("sort_key", "pk")[:size]
                 ]
+            if (condition := condition_for(HANDLE)) is not None:
+                matches = self._untaken(
+                    handle_book(self.user).filter(condition), HANDLE
+                )
+                rows += [
+                    (HANDLE, row) for row in matches.order_by("sort_key", "pk")[:size]
+                ]
         if GROUP in self.kinds:
             groups = self._untaken(group_book(self.user), GROUP)
             groups = groups.filter(condition_for(GROUP)).order_by(Lower("name"), "pk")
             rows += [(GROUP, row) for row in groups[:size]]
-        # Merge the three lists by name; the pk only orders equal names.
+        # Merge the lists by name; the pk only orders equal names.
         rows.sort(key=lambda item: (_sort_key(*item), str(item[1].pk)))
         self._keep(rows)
 
@@ -310,9 +329,10 @@ class _Search:
                 overlays=True,
             )
             rows += ranked_rows(organization, CONTACT, OuterRef("pk"))
+            rows += ranked_rows(handle_book(self.user), HANDLE, OuterRef("pk"))
         if GROUP in self.kinds:
             rows += ranked_rows(group_book(self.user), GROUP, OuterRef("pk"))
-        # Merge the three lists, each already sorted by rank. sort() is
+        # Merge the lists, each already sorted by rank. sort() is
         # ascending, so the rank is negated to put the highest first; the
         # name then orders equal ranks A to Z (reverse=True would turn the
         # names around too).
@@ -348,6 +368,8 @@ class _Search:
             return
 
         def condition(kind):
+            if kind == HANDLE:
+                return None  # an other contact has no star
             ids = starred[kind]
             if kind == CONTACT:
                 # A star on the row an overlay covers counts for the overlay.
@@ -391,7 +413,8 @@ class _Search:
 def search(user, text="", *, kinds=KINDS, limit=10):
     """The contacts and groups suggested to *user* for *text*, in order.
 
-    Returns ``(kind, row)`` pairs; groups carry ``members_count``. An empty
+    Returns ``(kind, row)`` pairs; the kind of an other contact is HANDLE,
+    and groups carry ``members_count``. An empty
     *text* returns only what the user interacted with, by rank: the "people
     you share with" list a share modal shows when it opens.
     """
