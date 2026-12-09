@@ -468,3 +468,11 @@ curl -s "http://localhost:8971/external_api/v1.0/search/?q=mar" \
 Keycloak imports the realm file only when the realm doesn't exist yet: on
 an existing environment, create the `drive` client (with its audience
 mapper) in the admin console, or start Keycloak from a fresh database.
+
+## Transactions for external activity
+
+Interaction reports and "Add as contact" requests for the same user run one at
+a time, so concurrent additions of the same address reuse the saved contact.
+A report commits all its picks together, or none if it fails.
+A deleted, inactive or moved user is refused with a 403; the caller must
+reauthorize before retrying.

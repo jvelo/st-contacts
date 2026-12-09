@@ -24,8 +24,8 @@ from core.authentication.channel import (
     resolve_acting_user,
 )
 from core.enums import ChannelScope, Scope
+from core.services import activity, address_book, jscontact
 from core.services import interactions as interactions_service
-from core.services import jscontact
 from core.services import search as search_service
 
 from . import serializers
@@ -185,12 +185,10 @@ class AddContactView(ExternalAPIView):
         if interactions_service.is_own_address(user, email):
             raise exceptions.ValidationError({"email": "This is your own address."})
 
-        with transaction.atomic():
-            # One add at a time per user: a double click can't make two.
-            models.User.objects.select_for_update().filter(pk=user.pk).first()
-            existing = interactions_service.find_contact(user, email)
+        with activity.serialize_for_user(user):
+            existing = address_book.find(user, email)
             if existing is not None:
-                return response.Response(jscontact.contact_card(existing))
+                return response.Response(jscontact.contact_card(existing.contact))
             contact = models.Contact(
                 owner=user,
                 organization_id=user.organization_id,

@@ -227,7 +227,7 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
         return self.email or self.admin_email or str(self.id)
 
 
-def _normalize_email(value):
+def normalize_email(value):
     """Lowercase and strip an email address for indexing/matching."""
     return (value or "").strip().lower()
 
@@ -384,6 +384,30 @@ class ScopedQuerySet(models.QuerySet):
 
 class ContactQuerySet(ScopedQuerySet):
     """Contacts, detaching the overlays of the rows they delete."""
+
+    def effective(self, user):
+        """The cards *user* sees among these rows.
+
+        Trashed rows are left out. A row the user has overlaid gives way to
+        the overlay, even a trashed overlay: the user then sees neither.
+        """
+        return self.filter(deleted_at__isnull=True).exclude(overlays__owner=user)
+
+    def personal_book(self, user):
+        """The cards of *user*'s own address book, their overlays included."""
+        return self.filter(
+            organization_id=user.organization_id,
+            scope=Scope.PERSONAL.value,
+            owner=user,
+        ).effective(user)
+
+    def organization_book(self, user):
+        """The cards of *user*'s organization address book that they see."""
+        return self.filter(
+            organization_id=user.organization_id,
+            scope=Scope.ORGANIZATION.value,
+            owner__isnull=True,
+        ).effective(user)
 
     def delete(self):
         """Delete the rows, detaching their overlays first (see Contact.delete)."""
@@ -810,7 +834,7 @@ class Contact(BaseModel):
         """Normalized list of this contact's email addresses (merged)."""
         emails = self.merged_value("emails") or []
         return [
-            _normalize_email(e.get("value"))
+            normalize_email(e.get("value"))
             for e in emails  # pylint: disable=not-an-iterable
             if isinstance(e, dict) and e.get("value")
         ]
