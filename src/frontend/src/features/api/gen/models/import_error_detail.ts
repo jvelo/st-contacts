@@ -14,6 +14,11 @@ export interface ImportErrorDetail {
    * @nullable
    */
   entry: number | null;
+  /**
+   * Line of a CSV file where the row starts, counted from 1, header included; null for a vCard file and for the whole file.
+   * @nullable
+   */
+  line: number | null;
   name: string;
   reason: ReasonEnum;
   value?: string;

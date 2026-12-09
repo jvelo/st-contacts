@@ -581,12 +581,9 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         uploaded_file = request.FILES["file"]
         max_size = settings.CONTACTS_VCF_MAX_FILE_SIZE
         if uploaded_file.size > max_size:
-            return response.Response(
-                {
-                    "detail": "File too large. Maximum size is "
-                    f"{filesizeformat(max_size)}."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+            raise drf_exceptions.ValidationError(
+                f"File too large. Maximum size is {filesizeformat(max_size)}.",
+                code="file_too_large",
             )
 
         data = uploaded_file.read()

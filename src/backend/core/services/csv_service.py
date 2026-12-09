@@ -19,8 +19,8 @@ UTF-8 with optional BOM)::
   export needs, each with an optional ``_type`` column (``work``,
   ``home``, ``cell``, ``other``..., French words accepted). Without one,
   emails, phones and addresses are ``work``.
-- ``labels``: label names separated by ``;`` inside the cell (or ``,``
-  when the file delimiter is ``;``).
+- ``labels``: label names separated by ``;`` inside the cell. In a file
+  separated by ``;``, a cell without ``;`` is split on ``,``.
 
 Unknown columns are ignored, and the import result names those with data.
 A file with no known column is refused. Common alternative headers are mapped:
@@ -326,7 +326,9 @@ def parse_csv(data):
 
     Returns ``(cards, errors)``; each card holds the same Contact fields and
     ``label_names`` as a ``vcf_service.parse_vcf`` card, without ``photo``
-    or ``vcard_extra``. Raises ``NoKnownColumnError`` as ``parse_csv_file``.
+    or ``vcard_extra``. A card also holds ``line``: the line of the file
+    where its row starts, counted from 1, header included. Raises
+    ``NoKnownColumnError`` as ``parse_csv_file``.
     """
     cards, _ignored, errors = parse_csv_file(data)
     return cards, errors
@@ -349,7 +351,7 @@ def parse_csv_file(data):
     except csv.Error:
         dialect = csv.excel
 
-    rows, errors = _read_rows(data, dialect)
+    rows, lines, errors = _read_rows(data, dialect)
     if not rows:
         return [], [], errors
 
@@ -360,11 +362,12 @@ def parse_csv_file(data):
     label_separator = "," if dialect.delimiter == ";" else ";"
     cards = []
     failures = 0
-    for row in rows[1:]:
+    for row, line in zip(rows[1:], lines[1:], strict=True):
         if not any(cell.strip() for cell in row):
             continue
         try:
-            cards.append(_to_fields(*_read_row(columns, row), label_separator))
+            card = _to_fields(*_read_row(columns, row), label_separator)
+            cards.append({**card, "line": line})
         except Exception:  # pylint: disable=broad-exception-caught
             # One traceback is sufficient. A file can contain many bad rows.
             if not failures:
@@ -393,14 +396,17 @@ def _ignored_columns(rows, columns):
 def _read_rows(data, dialect):
     """Read every row, skipping the ones the csv module rejects.
 
-    Returns ``(rows, errors)``. A malformed row (e.g. a field over the csv
-    module's size limit) counts as one error instead of aborting the file.
+    Returns ``(rows, lines, errors)``. *lines* holds the line of the file
+    where each row starts. A row can span lines: a quoted cell can contain
+    line breaks. A malformed row (e.g. a field over the csv module's size
+    limit) counts as one error instead of aborting the file.
     """
     reader = csv.reader(io.StringIO(data), dialect)
-    rows = []
+    rows, lines = [], []
     errors = 0
     first_error = None
     while True:
+        line = reader.line_num + 1
         try:
             row = next(reader)
         except StopIteration:
@@ -410,13 +416,14 @@ def _read_rows(data, dialect):
             errors += 1
             continue
         rows.append(row)
+        lines.append(line)
     if errors:
         # Write one record for the file. A small binary file can contain
         # thousands of unreadable rows.
         logger.warning(
             "Skipped %d unreadable CSV rows, the first one: %s", errors, first_error
         )
-    return rows, errors
+    return rows, lines, errors
 
 
 def _read_row(columns, row):
@@ -499,7 +506,14 @@ def _label_names(cell, separator):
     the mark is dropped, the import decides what they stand for (see
     ``core.tasks.GOOGLE_SYSTEM_LABELS``).
     """
-    parts = cell.split(":::") if ":::" in cell else cell.split(separator)
+    if ":::" in cell:
+        parts = cell.split(":::")
+    elif ";" in cell:
+        # A spreadsheet app can save the file with another separator: the
+        # ";" of the cell stays the separator of its labels.
+        parts = cell.split(";")
+    else:
+        parts = cell.split(separator)
     names = (part.strip().removeprefix("*").strip() for part in parts)
     return [name for name in names if name]
 

@@ -698,6 +698,13 @@ class ImportErrorDetailSerializer(serializers.Serializer):  # pylint: disable=ab
     entry = serializers.IntegerField(
         allow_null=True, help_text="1-based position; null for the whole file."
     )
+    line = serializers.IntegerField(
+        allow_null=True,
+        help_text=(
+            "Line of a CSV file where the row starts, counted from 1, header"
+            " included; null for a vCard file and for the whole file."
+        ),
+    )
     name = serializers.CharField(allow_blank=True)
     reason = serializers.ChoiceField(
         choices=[
@@ -724,9 +731,19 @@ class ImportResultSerializer(serializers.Serializer):  # pylint: disable=abstrac
     total = serializers.IntegerField()
     groups = serializers.IntegerField(help_text="Groups imported from group cards.")
     error_details = ImportErrorDetailSerializer(many=True)
+    skipped_names = serializers.ListField(
+        child=serializers.CharField(allow_blank=True),
+        help_text="Full names of the skipped contacts, after parsing (at most 20).",
+    )
     ignored_columns = serializers.ListField(
         child=serializers.CharField(),
-        help_text="Header names of the CSV columns that have data but are not read.",
+        help_text=(
+            "Header names of the CSV columns that have data but are not read"
+            " (at most 20)."
+        ),
+    )
+    ignored_column_count = serializers.IntegerField(
+        help_text="Number of the CSV columns that have data but are not read."
     )
 
 

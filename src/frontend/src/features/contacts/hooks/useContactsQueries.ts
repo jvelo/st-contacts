@@ -188,5 +188,7 @@ export const useImportContacts = () => {
       return pollImportTask(response.data.task_id);
     },
     onSuccess: invalidate,
+    // The import window shows the error itself.
+    meta: { noGlobalError: true },
   });
 };

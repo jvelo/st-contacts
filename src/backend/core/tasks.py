@@ -21,6 +21,9 @@ MAX_ERROR_DETAILS = 20
 # How many unread columns the result names.
 MAX_IGNORED_COLUMNS = 20
 
+# Most skipped contacts that an import result names.
+MAX_SKIPPED_NAMES = 20
+
 # How many characters of a refused value an error detail quotes.
 MAX_QUOTED_VALUE_LENGTH = 100
 
@@ -207,7 +210,8 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     ``_import_groups``).
 
     Returns ``{imported, skipped, errors, total, groups, error_details,
-    ignored_columns}``. Parser exceptions propagate to the caller.
+    skipped_names, ignored_columns, ignored_column_count}``. Parser exceptions propagate to the
+    caller.
     """
     from core.services.csv_service import parse_csv_file  # noqa: PLC0415
     from core.services.vcf_service import (  # noqa: PLC0415
@@ -237,9 +241,13 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     # to show the user a list, not to ship the whole file back.
     details = []
     if parse_errors:
-        details.append({"entry": None, "name": "", "reason": "unreadable"})
+        details.append(
+            {"entry": None, "line": None, "name": "", "reason": "unreadable"}
+        )
+    skipped_names = []
 
     for index, fields in enumerate(cards):
+        line = fields.pop("line", None)
         uid = stored_uid(fields.get("vcard_extra") or {})
         outcome, contact_id, reason, value = _import_card(
             user, fields, uid, known, scope
@@ -250,13 +258,17 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
                 details.append(
                     {
                         "entry": index + 1,
+                        "line": line,
                         "name": fields["full_name"],
                         "reason": reason,
                         "value": _quoted(value),
                     }
                 )
-        elif uid:
-            uids[uid] = contact_id
+        else:
+            if outcome == "skipped" and len(skipped_names) < MAX_SKIPPED_NAMES:
+                skipped_names.append(fields["full_name"])
+            if uid:
+                uids[uid] = contact_id
 
         if total and index % 20 == 0:
             set_task_progress(
@@ -271,7 +283,9 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
         "total": total,
         "groups": _import_groups(user, groups, uids, scope),
         "error_details": details,
+        "skipped_names": skipped_names,
         "ignored_columns": ignored_columns[:MAX_IGNORED_COLUMNS],
+        "ignored_column_count": len(ignored_columns),
     }
     set_task_progress(100, {"message": "Import complete", **result})
     return result
@@ -373,7 +387,11 @@ def _contacts_with_uids(user, uids, scope):
 
 
 def _failure(error, reason="unreadable"):
-    """Task result for a file that could not be imported at all."""
+    """Task result for a failed import.
+
+    The counts are placeholders. They do not show the contacts that the
+    task saved before the error.
+    """
     return {
         "status": "FAILURE",
         "result": {
@@ -382,8 +400,12 @@ def _failure(error, reason="unreadable"):
             "errors": 1,
             "total": 0,
             "groups": 0,
-            "error_details": [{"entry": None, "name": "", "reason": reason}],
+            "error_details": [
+                {"entry": None, "line": None, "name": "", "reason": reason}
+            ],
+            "skipped_names": [],
             "ignored_columns": [],
+            "ignored_column_count": 0,
         },
         "error": error,
     }

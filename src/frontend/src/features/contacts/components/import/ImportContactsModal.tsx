@@ -1,24 +1,41 @@
 /**
  * Upload a vCard (.vcf) or CSV file; the backend imports it asynchronously
  * and a summary shows when the task finishes.
+ *
+ * The window has three steps: choose a file, import, read the result.
  */
 
-import { useRef, useState } from "react";
+import { useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
-  Checkbox,
+  Loader,
   Modal,
   ModalSize,
+  Radio,
+  RadioGroup,
   VariantType,
 } from "@gouvfr-lasuite/ui-components";
-import { Spinner } from "@gouvfr-lasuite/ui-components";
-import { Upload } from "@gouvfr-lasuite/ui-components/icons";
-import { errorToString } from "@/features/api/APIError";
+import { APIError, errorToString } from "@/features/api/APIError";
+import type { ScopeEnum } from "@/features/api/gen/models";
 import { useAuth } from "@/features/auth/Auth";
 import { useImportContacts } from "../../hooks/useContactsQueries";
-import type { ImportTaskStatus } from "../../types";
+import { CsvHelp } from "./CsvHelp";
+import { FileDropZone } from "./FileDropZone";
+import { ImportResult } from "./ImportResult";
+
+const UPLOAD_ERROR_CODES = ["empty_file", "not_text", "no_vcard", "file_too_large"];
+
+/** The message for a refused upload, in the language of the user when the code is known. */
+const uploadErrorMessage = (error: Error, t: TFunction): string => {
+  const code: unknown = error instanceof APIError ? error.data?.errors?.[0]?.code : undefined;
+  if (typeof code === "string" && UPLOAD_ERROR_CODES.includes(code)) {
+    return t(`contacts.import.uploadErrors.${code}`);
+  }
+  return errorToString(error);
+};
 
 interface ImportContactsModalProps {
   isOpen: boolean;
@@ -27,33 +44,59 @@ interface ImportContactsModalProps {
 
 export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProps) => {
   const { t } = useTranslation();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [result, setResult] = useState<ImportTaskStatus | null>(null);
-  const [intoOrganization, setIntoOrganization] = useState(false);
+  const [scope, setScope] = useState<ScopeEnum>("personal");
   const { user } = useAuth();
   const importContacts = useImportContacts();
 
-  const handleImport = async () => {
+  const result = importContacts.data;
+
+  const chooseFile = (file: File | null) => {
+    setSelectedFile(file);
+    importContacts.reset();
+  };
+
+  const handleImport = () => {
     if (!selectedFile) return;
-    const status = await importContacts.mutateAsync({
-      file: selectedFile,
-      scope: intoOrganization ? "organization" : "personal",
-    });
-    setResult(status);
+    importContacts.mutate({ file: selectedFile, scope });
   };
 
   const handleClose = () => {
-    setSelectedFile(null);
-    setResult(null);
-    importContacts.reset();
+    chooseFile(null);
+    setScope("personal");
     onClose();
   };
 
   // A failed import has a result too, but its counts mean nothing.
   const summary = result?.status === "SUCCESS" ? result.result : undefined;
   const failureReason = result?.result?.error_details?.[0]?.reason;
-  const ignoredColumns = summary?.ignored_columns ?? [];
+  // The same file fails again for this reason: the user must fix it first.
+  const mustChooseAnotherFile = failureReason === "no_known_column";
+
+  const rightActions = summary ? (
+    <>
+      <Button color="neutral" variant="secondary" onClick={() => chooseFile(null)}>
+        {t("contacts.import.importAnother")}
+      </Button>
+      <Button color="brand" onClick={handleClose}>
+        {t("contacts.import.close")}
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button color="neutral" variant="secondary" onClick={handleClose}>
+        {t("common.cancel")}
+      </Button>
+      <Button
+        color="brand"
+        onClick={handleImport}
+        disabled={!selectedFile || importContacts.isPending || mustChooseAnotherFile}
+        data-testid="import-confirm"
+      >
+        {t("contacts.import.import")}
+      </Button>
+    </>
+  );
 
   return (
     <Modal
@@ -61,136 +104,54 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
       onClose={handleClose}
       size={ModalSize.MEDIUM}
       title={t("contacts.import.title")}
-      rightActions={
-        summary ? (
-          <Button color="brand" onClick={handleClose}>
-            {t("contacts.import.close")}
-          </Button>
+      rightActions={rightActions}
+    >
+      <div className="import-modal">
+        {importContacts.isPending && selectedFile ? (
+          <div className="import-modal__progress" data-testid="import-progress">
+            <Loader />
+            <p>{t("contacts.import.inProgress", { file: selectedFile.name })}</p>
+          </div>
+        ) : summary ? (
+          <ImportResult summary={summary} scope={scope} />
         ) : (
           <>
-            <Button color="neutral" variant="secondary" onClick={handleClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              color="brand"
-              onClick={() => void handleImport()}
-              disabled={!selectedFile || importContacts.isPending}
-              data-testid="import-confirm"
-            >
-              {importContacts.isPending ? <Spinner size="sm" /> : t("contacts.import.import")}
-            </Button>
+            <p>{t("contacts.import.description")}</p>
+            <FileDropZone file={selectedFile} onChoose={chooseFile} />
+
+            {importContacts.error && (
+              <Alert type={VariantType.ERROR}>{uploadErrorMessage(importContacts.error, t)}</Alert>
+            )}
+            {result?.status === "FAILURE" && (
+              <Alert type={VariantType.ERROR} data-testid="import-failure">
+                {failureReason === "no_known_column"
+                  ? t("contacts.import.noKnownColumn")
+                  : t("contacts.import.error")}
+              </Alert>
+            )}
+
+            {user?.is_admin && (
+              <RadioGroup className="import-modal__scope">
+                <span className="import-modal__label">{t("contacts.import.where")}</span>
+                <Radio
+                  name="import-scope"
+                  label={t("contacts.import.intoPersonal")}
+                  checked={scope === "personal"}
+                  onChange={() => setScope("personal")}
+                />
+                <Radio
+                  name="import-scope"
+                  label={t("contacts.import.intoOrganization")}
+                  text={t("contacts.import.intoOrganizationHint")}
+                  checked={scope === "organization"}
+                  data-testid="import-into-organization"
+                  onChange={() => setScope("organization")}
+                />
+              </RadioGroup>
+            )}
+
+            <CsvHelp />
           </>
-        )
-      }
-    >
-      <div className="import-vcf-modal">
-        <p>{t("contacts.import.description")}</p>
-        <p className="contact-form__hint">{t("contacts.import.csvHint")}</p>
-
-        {!summary && (
-          <div className="import-vcf-modal__file-section">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".vcf,.vcard,.csv,text/vcard,text/csv"
-              data-testid="import-file-input"
-              onChange={(event) => {
-                setSelectedFile(event.target.files?.[0] ?? null);
-                setResult(null);
-              }}
-              style={{ display: "none" }}
-            />
-            <Button
-              color="neutral"
-              variant="secondary"
-              onClick={() => fileInputRef.current?.click()}
-              icon={<Upload />}
-            >
-              {t("contacts.import.selectFile")}
-            </Button>
-            {selectedFile && (
-              <span className="import-vcf-modal__filename">{selectedFile.name}</span>
-            )}
-          </div>
-        )}
-
-        {!summary && user?.is_admin && (
-          <Checkbox
-            label={t("contacts.import.intoOrganization")}
-            text={t("contacts.import.intoOrganizationHint")}
-            checked={intoOrganization}
-            data-testid="import-into-organization"
-            onChange={(event) => setIntoOrganization(event.target.checked)}
-          />
-        )}
-
-        {importContacts.isError && (
-          <Alert type={VariantType.ERROR}>{errorToString(importContacts.error as Error)}</Alert>
-        )}
-
-        {result?.status === "FAILURE" && (
-          <Alert type={VariantType.ERROR} data-testid="import-failure">
-            {failureReason === "no_known_column"
-              ? t("contacts.import.noKnownColumn")
-              : t("contacts.import.error")}
-          </Alert>
-        )}
-
-        {summary && (
-          <Alert
-            type={
-              summary.errors > 0 || ignoredColumns.length > 0
-                ? VariantType.WARNING
-                : VariantType.SUCCESS
-            }
-            data-testid="import-result"
-          >
-            {t("contacts.import.result", {
-              imported: summary.imported,
-              skipped: summary.skipped,
-              errors: summary.errors,
-            })}
-            {summary.groups > 0 &&
-              ` ${t("contacts.import.resultGroups", { count: summary.groups })}`}
-          </Alert>
-        )}
-
-        {ignoredColumns.length > 0 && (
-          <p className="contact-form__hint" data-testid="import-ignored-columns">
-            {t("contacts.import.ignoredColumns", { columns: ignoredColumns.join(", ") })}
-          </p>
-        )}
-
-        {summary && summary.error_details && summary.error_details.length > 0 && (
-          <div className="import-vcf-modal__errors" data-testid="import-error-details">
-            <p className="contact-form__hint">{t("contacts.import.errorsTitle")}</p>
-            <ul>
-              {summary.error_details.map((detail, index) => (
-                <li key={`${detail.entry}-${index}`}>
-                  <span className="import-vcf-modal__errors__where">
-                    {detail.entry === null
-                      ? t("contacts.import.wholeFile")
-                      : t("contacts.import.entry", {
-                          entry: detail.entry,
-                          name: detail.name || t("contacts.import.unnamed"),
-                        })}
-                  </span>
-                  <span>
-                    {t(`contacts.import.reasons.${detail.reason}`, {
-                      value: detail.value ?? "",
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {summary.errors > summary.error_details.length && (
-              <p className="contact-form__hint">
-                {t("contacts.import.moreErrors", {
-                  count: summary.errors - summary.error_details.length,
-                })}
-              </p>
-            )}
-          </div>
         )}
       </div>
     </Modal>
