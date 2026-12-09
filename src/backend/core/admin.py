@@ -13,17 +13,112 @@ from core import locks, models
 from core.enums import ChannelScopeLevel, ChannelType
 
 
+class DeleteBoundaryAdmin(admin.ModelAdmin):
+    """Runs the admin's deletes in the write boundary (``core.locks``).
+
+    A delete of a user or an organization also deletes their contacts,
+    groups and labels: it holds the lock of their organization.
+    """
+
+    # The lookup from the row to its organization id.
+    organization_lookup = "organization_id"
+
+    def _organizations_of(self, queryset):
+        return set(queryset.values_list(self.organization_lookup, flat=True))
+
+    def _organizations(self, request, object_id):
+        ids = set()
+        if object_id:
+            try:
+                ids |= self._organizations_of(self.model.objects.filter(pk=object_id))
+            except ValidationError:
+                pass
+        return ids | self._posted_organizations(request)
+
+    def _posted_organizations(self, request):  # pylint: disable=unused-argument
+        """The organization the form moves the row to."""
+        return set()
+
+    @staticmethod
+    def _in_boundary(organizations, write):
+        """Call *write* in the boundary of the organizations *organizations* gives.
+
+        The organizations are read again under the locks. When a row moved
+        while the write waited, the boundary starts again with the new
+        organizations too.
+        """
+        held = {str(pk) for pk in organizations()}
+        while True:
+            with locks.organization_write(*held):
+                current = {str(pk) for pk in organizations()}
+                if current <= held:
+                    return write()
+            held |= current
+
+    def delete_view(self, request, object_id, extra_context=None):
+        """Delete a row in the write boundary."""
+        delete = super().delete_view
+        if request.method != "POST":
+            return delete(request, object_id, extra_context)
+        return self._in_boundary(
+            lambda: self._organizations(request, object_id),
+            lambda: delete(request, object_id, extra_context),
+        )
+
+    def delete_queryset(self, request, queryset):
+        """Delete the selected rows in the write boundary."""
+        delete = super().delete_queryset
+        self._in_boundary(
+            lambda: self._organizations_of(queryset),
+            lambda: delete(request, queryset),
+        )
+
+
+class WriteBoundaryAdmin(DeleteBoundaryAdmin):
+    """Also runs the admin's adds and changes in the write boundary.
+
+    The boundary holds the organization of the row, and the one the form
+    moves it to.
+    """
+
+    def _posted_organizations(self, request):
+        """The organization the form moves the row to."""
+        posted = request.POST.get("organization")
+        return {posted} if posted else set()
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        """Add or change a row in the write boundary."""
+        change = super().changeform_view
+        if request.method != "POST":
+            return change(request, object_id, form_url, extra_context)
+        return self._in_boundary(
+            lambda: self._organizations(request, object_id),
+            lambda: change(request, object_id, form_url, extra_context),
+        )
+
+
 @admin.register(models.Organization)
-class OrganizationAdmin(admin.ModelAdmin):
-    """Admin class for the Organization model."""
+class OrganizationAdmin(DeleteBoundaryAdmin):
+    """Admin class for the Organization model.
+
+    Its delete holds the lock of the organization: its contacts go with it.
+    """
+
+    organization_lookup = "pk"
 
     list_display = ("name", "external_id", "created_at")
     search_fields = ("name", "external_id")
 
 
 @admin.register(models.User)
-class UserAdmin(auth_admin.UserAdmin):
-    """Admin class for the User model."""
+class UserAdmin(DeleteBoundaryAdmin, auth_admin.UserAdmin):
+    """Admin class for the User model.
+
+    Its delete holds the lock of the user's organization: their contacts,
+    groups and labels go with them. The add view of ``auth_admin.UserAdmin``
+    opens its own transaction, and an add or a change writes no contact:
+    they stay out of the boundary.
+    """
 
     fieldsets = (
         (
@@ -101,78 +196,6 @@ class UserAdmin(auth_admin.UserAdmin):
         "updated_at",
     )
     search_fields = ("id", "sub", "admin_email", "email", "full_name")
-
-
-class WriteBoundaryAdmin(admin.ModelAdmin):
-    """Runs the admin's writes in the write boundary (``core.locks``).
-
-    The boundary holds the organization of the row, and the one the form
-    moves it to.
-    """
-
-    # The lookup from the row to its organization id.
-    organization_lookup = "organization_id"
-
-    def _organizations_of(self, queryset):
-        return set(queryset.values_list(self.organization_lookup, flat=True))
-
-    def _organizations(self, request, object_id):
-        ids = set()
-        if object_id:
-            try:
-                ids |= self._organizations_of(self.model.objects.filter(pk=object_id))
-            except ValidationError:
-                pass
-        return ids | self._posted_organizations(request)
-
-    def _posted_organizations(self, request):
-        """The organization the form moves the row to."""
-        posted = request.POST.get("organization")
-        return {posted} if posted else set()
-
-    @staticmethod
-    def _in_boundary(organizations, write):
-        """Call *write* in the boundary of the organizations *organizations* gives.
-
-        The organizations are read again under the locks. When a row moved
-        while the write waited, the boundary starts again with the new
-        organizations too.
-        """
-        held = {str(pk) for pk in organizations()}
-        while True:
-            with locks.organization_write(*held):
-                current = {str(pk) for pk in organizations()}
-                if current <= held:
-                    return write()
-            held |= current
-
-    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
-        """Add or change a row in the write boundary."""
-        if request.method != "POST":
-            return super().changeform_view(request, object_id, form_url, extra_context)
-        change = super().changeform_view
-        return self._in_boundary(
-            lambda: self._organizations(request, object_id),
-            lambda: change(request, object_id, form_url, extra_context),
-        )
-
-    def delete_view(self, request, object_id, extra_context=None):
-        """Delete a row in the write boundary."""
-        if request.method != "POST":
-            return super().delete_view(request, object_id, extra_context)
-        delete = super().delete_view
-        return self._in_boundary(
-            lambda: self._organizations(request, object_id),
-            lambda: delete(request, object_id, extra_context),
-        )
-
-    def delete_queryset(self, request, queryset):
-        """Delete the selected rows in the write boundary."""
-        delete = super().delete_queryset
-        self._in_boundary(
-            lambda: self._organizations_of(queryset),
-            lambda: delete(request, queryset),
-        )
 
 
 @admin.register(models.ContactLabel)

@@ -135,14 +135,20 @@ def test_rotate_token_shows_the_carddav_password(admin_client):
 
 
 @pytest.fixture
-def reload_urls():
-    """Rebuild the URLconf after a settings change, and again on teardown."""
+def reload_urls(settings):
+    """Rebuild the URLconf after a settings change, and again on teardown.
+
+    The teardown restores ADMIN_URL first: the ``settings`` fixture would
+    restore it only after this rebuild.
+    """
+    admin_url = settings.ADMIN_URL
 
     def reload():
         clear_url_caches()
         importlib.reload(contacts_urls)
 
     yield reload
+    settings.ADMIN_URL = admin_url
     reload()
 
 

@@ -11,6 +11,7 @@ from django.contrib import admin
 from django.db import connection, transaction
 from django.db.models.signals import pre_delete
 from django.test import Client
+from django.urls import reverse
 
 import pytest
 import responses
@@ -452,7 +453,7 @@ def test_an_admin_delete_holds_the_organization_the_row_moved_to(monkeypatch):
     pre_delete.connect(observe, sender=models.Contact, weak=False)
     try:
         response = _web(staff).post(
-            f"/admin/core/contact/{contact.pk}/delete/", {"post": "yes"}
+            reverse("admin:core_contact_delete", args=[contact.pk]), {"post": "yes"}
         )
     finally:
         pre_delete.disconnect(observe, sender=models.Contact)
@@ -460,4 +461,64 @@ def test_an_admin_delete_holds_the_organization_the_row_moved_to(monkeypatch):
     assert response.status_code == 302
     assert held == [(str(target.pk), held[0][1])]
     assert str(target.pk) in held[0][1]
+    _cleanup()
+
+
+def _admin_delete(staff, url, data):
+    return _web(staff).post(url, data).status_code
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("bulk", [False, True])
+def test_an_admin_delete_of_a_user_waits_for_the_organization(bulk):
+    """A deleted user takes their contacts along: the delete waits for the lock."""
+    user = factories.UserFactory()
+    factories.ContactFactory(owner=user)
+    staff = factories.UserFactory(is_staff=True, is_superuser=True)
+    if bulk:
+        url = reverse("admin:core_user_changelist")
+        data = {
+            "action": "delete_selected",
+            "_selected_action": [user.pk],
+            "post": "yes",
+        }
+    else:
+        url = reverse("admin:core_user_delete", args=[user.pk])
+        data = {"post": "yes"}
+    entered, release = threading.Event(), threading.Event()
+    holder = Worker(lambda: _hold(user.organization_id, entered, release))
+    assert entered.wait(WAIT)
+
+    delete = Worker(lambda: _admin_delete(staff, url, data))
+
+    assert delete.blocked()
+    assert models.Contact.objects.filter(owner=user).exists()
+    release.set()
+    holder.get()
+    assert delete.get() == 302
+    assert not models.Contact.objects.exists()
+    _cleanup()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_admin_delete_of_an_organization_waits_for_its_lock():
+    """A deleted organization takes its contacts along."""
+    organization = factories.OrganizationFactory()
+    factories.ContactFactory(
+        owner=None, organization=organization, scope=Scope.ORGANIZATION
+    )
+    staff = factories.UserFactory(is_staff=True, is_superuser=True)
+    url = reverse("admin:core_organization_delete", args=[organization.pk])
+    entered, release = threading.Event(), threading.Event()
+    holder = Worker(lambda: _hold(organization.pk, entered, release))
+    assert entered.wait(WAIT)
+
+    delete = Worker(lambda: _admin_delete(staff, url, {"post": "yes"}))
+
+    assert delete.blocked()
+    assert models.Contact.objects.exists()
+    release.set()
+    holder.get()
+    assert delete.get() == 302
+    assert not models.Contact.objects.exists()
     _cleanup()
