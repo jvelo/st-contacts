@@ -183,7 +183,7 @@ def test_a_trashed_contact_does_not_take_it(user):
     sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
     _handle(user, "sam@example.org")
 
-    assert handles.absorb([sam]) == 0
+    assert models.Handle.absorb([sam]) == 0
     assert models.Handle.objects.exists()
 
 
@@ -199,17 +199,35 @@ def test_an_organization_contact_takes_the_handles_of_its_members(user):
         emails=[{"type": "", "value": "sam@example.org"}],
     )
 
-    assert handles.absorb([shared]) == 2
-
     assert list(models.Handle.objects.values_list("user", flat=True)) == [stranger.pk]
     assert models.Interaction.objects.filter(contact=shared).count() == 2
+
+
+def test_any_save_takes_the_other_contact_over(user):
+    """The Django admin, a shell or a script save through the model too."""
+    _handle(user, "sam@example.org")
+
+    sam = _contact(user, "sam@example.org")
+
+    assert not models.Handle.objects.exists()
+    assert models.Interaction.objects.get().contact == sam
+
+
+def test_a_save_that_keeps_the_addresses_takes_nothing(user):
+    sam = _contact(user, "sam@example.org")
+    _handle(user, "sam@example.org")
+    sam.full_name = "Sam"
+
+    sam.save(update_fields=["full_name", "updated_at"])
+
+    assert models.Handle.objects.exists()
 
 
 def test_a_personal_contact_takes_only_its_owners_handle(user):
     colleague = factories.UserFactory(organization=user.organization)
     _handle(colleague, "sam@example.org")
 
-    assert handles.absorb([_contact(user, "sam@example.org")]) == 0
+    assert models.Handle.absorb([_contact(user, "sam@example.org")]) == 0
     assert models.Handle.objects.get().user == colleague
 
 

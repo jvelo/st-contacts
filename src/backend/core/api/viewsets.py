@@ -32,7 +32,6 @@ from core.authentication.channel import resolve_acting_user
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
-from core.services import handles
 from core.services.import_validation import validate_import_file
 from core.services.search import Query
 from core.utils import strip_diacritics
@@ -470,7 +469,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 message="Only an administrator can create an organization contact.",
             )
         with transaction.atomic():
-            handles.absorb([serializer.save()])
+            serializer.save()
 
     def perform_update(self, serializer):
         self._check_writable(serializer.instance)
@@ -479,7 +478,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 "This contact is in the trash; restore it before you edit it."
             )
         with transaction.atomic():
-            handles.absorb([serializer.save()])
+            serializer.save()
 
     @extend_schema(request=None, responses={201: serializers.ContactSerializer})
     @action(detail=True, methods=["post"], url_path="share")
@@ -507,7 +506,6 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
             )
         with transaction.atomic():
             shared = contact.share_with_organization(user)
-            handles.absorb([shared])
         return response.Response(
             self._serialize(self.get_queryset().get(pk=shared.pk)),
             status=status.HTTP_201_CREATED,
@@ -551,7 +549,6 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
             if locked.deleted_at is not None:
                 locked.deleted_at = None
                 locked.save(update_fields=["deleted_at", "updated_at"])
-                handles.absorb([locked])
             # Serialize under the lock, so a delete cannot remove the row first.
             restored = self._serialize(self.get_queryset().get(pk=contact.pk))
         return response.Response(restored)
@@ -698,7 +695,7 @@ class HandleViewSet(
 
     Listed by rank, as the search ranks them. A delete removes the address
     and its score. To keep an address, the user creates a contact with it:
-    the other contact then goes away (``core.services.handles.absorb``).
+    the other contact then goes away.
     """
 
     queryset = models.Handle.objects.none()

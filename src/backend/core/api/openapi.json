@@ -1624,7 +1624,7 @@
         "/api/v1.0/other-contacts/": {
             "get": {
                 "operationId": "other_contacts_list",
-                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. To keep an address, the user creates a contact with it:\nthe other contact then goes away (``core.services.handles.absorb``).",
+                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. To keep an address, the user creates a contact with it:\nthe other contact then goes away.",
                 "parameters": [
                     {
                         "name": "page",
@@ -1682,7 +1682,7 @@
         "/api/v1.0/other-contacts/{id}/": {
             "delete": {
                 "operationId": "other_contacts_destroy",
-                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. To keep an address, the user creates a contact with it:\nthe other contact then goes away (``core.services.handles.absorb``).",
+                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. To keep an address, the user creates a contact with it:\nthe other contact then goes away.",
                 "parameters": [
                     {
                         "in": "path",

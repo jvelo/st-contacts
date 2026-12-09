@@ -7,6 +7,7 @@ import datetime
 import hashlib
 import secrets
 import uuid
+from collections import defaultdict
 from logging import getLogger
 
 from django.conf import settings
@@ -645,6 +646,14 @@ class Contact(BaseModel):
 
     def __str__(self):
         return self.display_name
+
+    def save(self, *args, **kwargs):
+        """Save the row, then merge into it the handles of its addresses."""
+        update_fields = kwargs.get("update_fields")
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if update_fields is None or {"emails", "deleted_at"} & set(update_fields):
+                Handle.absorb([self])
 
     @property
     def is_org_contact(self):
@@ -1431,8 +1440,8 @@ class Handle(BaseModel):
     with the address (``/external_api/v1.0/interactions/``), and the search
     suggests it. It is private to the user and stays out of the address
     book: no contact list, CardDAV, export, import match, group or label.
-    It goes away when a contact the user sees gets the address
-    (``core.services.handles.absorb``).
+    It goes away when a contact the user sees gets the address (see
+    ``Contact.save``).
     """
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="handles")
@@ -1476,6 +1485,69 @@ class Handle(BaseModel):
         """Normalize the value and refresh the search fields."""
         self.value = _normalize_email(self.value)
         self.search_text, self.sort_key = self.compute_search_fields()
+
+    @classmethod
+    def absorb(cls, contacts):
+        """Merge into *contacts* the handles of their addresses, then delete them.
+
+        A handle merges into a contact when its user sees the contact and the
+        contact has the handle's address. Its score and count go to the
+        contact's interaction (``Interaction.add``). Trashed contacts take
+        nothing. Returns how many handles were merged.
+        """
+        by_address = defaultdict(list)
+        owners, organizations = set(), set()
+        for contact in contacts:
+            if contact.deleted_at is not None:
+                continue
+            for address in contact.email_values:
+                by_address[address].append(contact)
+            if contact.scope == Scope.PERSONAL:
+                owners.add(contact.owner_id)
+            else:
+                organizations.add(contact.organization_id)
+        if not by_address:
+            return 0
+        handles = (
+            cls.objects.filter(
+                models.Q(user_id__in=owners)
+                | models.Q(user__organization_id__in=organizations),
+                kind=HandleKind.EMAIL,
+                value__in=by_address,
+            )
+            .select_related("user")
+            .prefetch_related("interactions")
+        )
+        merged = 0
+        for handle in handles:
+            target = next(
+                (
+                    contact
+                    for contact in by_address[handle.value]
+                    if _sees(handle.user, contact)
+                ),
+                None,
+            )
+            if target is None:
+                continue
+            for interaction in handle.interactions.all():
+                Interaction.add(
+                    handle.user,
+                    contact=target,
+                    weight=interaction.score,
+                    count=interaction.count,
+                    at=interaction.last_interaction_at,
+                )
+            handle.delete()
+            merged += 1
+        return merged
+
+
+def _sees(user, contact):
+    """Whether *user* sees *contact* in their address book."""
+    if contact.scope == Scope.PERSONAL:
+        return contact.owner_id == user.pk
+    return contact.organization_id == user.organization_id
 
 
 class InteractionQuerySet(models.QuerySet):

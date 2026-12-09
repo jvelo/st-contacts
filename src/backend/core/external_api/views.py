@@ -24,7 +24,7 @@ from core.authentication.channel import (
     resolve_acting_user,
 )
 from core.enums import ChannelScope, Scope
-from core.services import address_book, handles, jscontact, user_transactions
+from core.services import address_book, jscontact, user_transactions
 from core.services import interactions as interactions_service
 from core.services import search as search_service
 
@@ -199,7 +199,6 @@ class AddContactView(ExternalAPIView):
                 updated_by=user,
             )
             contact.save()
-            handles.absorb([contact])
             if "added_as_contact" in settings.INTERACTION_KINDS:
                 models.Interaction.record(
                     user,

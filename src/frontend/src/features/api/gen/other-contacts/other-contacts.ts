@@ -73,7 +73,7 @@ export const getOtherContactsListUrl = (params?: OtherContactsListParams) => {
  *
  * Listed by rank, as the search ranks them. A delete removes the address
  * and its score. To keep an address, the user creates a contact with it:
- * the other contact then goes away (``core.services.handles.absorb``).
+ * the other contact then goes away.
  */
 export const otherContactsList = async (
   params?: OtherContactsListParams,
@@ -208,7 +208,7 @@ export const getOtherContactsDestroyUrl = (id: string) => {
  *
  * Listed by rank, as the search ranks them. A delete removes the address
  * and its score. To keep an address, the user creates a contact with it:
- * the other contact then goes away (``core.services.handles.absorb``).
+ * the other contact then goes away.
  */
 export const otherContactsDestroy = async (
   id: string,
