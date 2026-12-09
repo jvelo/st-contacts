@@ -435,6 +435,18 @@ class ContactListSerializer(ContactSerializer):
         read_only_fields = fields
 
 
+class OtherContactSerializer(serializers.ModelSerializer):
+    """Serialize a collected row: an address in the user's other contacts."""
+
+    emails = TypedValueSerializer(many=True, read_only=True)
+    display_name = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = models.Contact
+        fields = ["id", "display_name", "full_name", "emails", "created_at"]
+        read_only_fields = fields
+
+
 class ContactGroupSerializer(serializers.ModelSerializer):
     """Serialize contact groups."""
 

@@ -8,6 +8,7 @@ from rest_framework.routers import DefaultRouter
 
 from core.api import viewsets
 from core.api.viewsets_channels import ChannelViewSet
+from core.api.viewsets_other_contacts import OtherContactViewSet
 from core.api.viewsets_task import TaskDetailView
 
 # - Main endpoints
@@ -17,6 +18,7 @@ router.register("contacts", viewsets.ContactViewSet, basename="contacts")
 router.register("groups", viewsets.ContactGroupViewSet, basename="groups")
 router.register("labels", viewsets.ContactLabelViewSet, basename="labels")
 router.register("channels", ChannelViewSet, basename="channels")
+router.register("other-contacts", OtherContactViewSet, basename="other-contacts")
 
 urlpatterns = [
     path(

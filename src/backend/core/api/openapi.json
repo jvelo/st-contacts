@@ -1621,6 +1621,150 @@
                 }
             }
         },
+        "/api/v1.0/other-contacts/": {
+            "get": {
+                "operationId": "other_contacts_list",
+                "description": "The acting user's collected rows (\"Other contacts\").\n\nAn address the user interacted with in another Suite app, outside the\naddress book. The list puts the most used first. A delete removes the\nrow at once: it has no trash. ``promote`` moves the row into the\naddress book.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "A page number within the paginated result set.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search text (name, email)."
+                    }
+                ],
+                "tags": [
+                    "other-contacts"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedOtherContactList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1.0/other-contacts/{id}/": {
+            "delete": {
+                "operationId": "other_contacts_destroy",
+                "description": "The acting user's collected rows (\"Other contacts\").\n\nAn address the user interacted with in another Suite app, outside the\naddress book. The list puts the most used first. A delete removes the\nrow at once: it has no trash. ``promote`` moves the row into the\naddress book.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "other-contacts"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/other-contacts/{id}/promote/": {
+            "post": {
+                "operationId": "other_contacts_promote_create",
+                "description": "Move the row into the address book, with the fields of the body.\n\nThe body is a partial contact, as for a contact update. The row\nkeeps its id and its interactions.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "other-contacts"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ContactRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1.0/tasks/{task_id}/": {
             "get": {
                 "operationId": "tasks_retrieve",
@@ -2882,6 +3026,47 @@
                     "name"
                 ]
             },
+            "OtherContact": {
+                "type": "object",
+                "description": "Serialize a collected row: an address in the user's other contacts.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "description": "primary key for the record as UUID"
+                    },
+                    "display_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "full_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "emails": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TypedValue"
+                        },
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Created on",
+                        "description": "date and time at which a record was created"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "display_name",
+                    "emails",
+                    "full_name",
+                    "id"
+                ]
+            },
             "PaginatedContactListList": {
                 "type": "object",
                 "required": [
@@ -2909,6 +3094,37 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ContactList"
+                        }
+                    }
+                }
+            },
+            "PaginatedOtherContactList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OtherContact"
                         }
                     }
                 }
