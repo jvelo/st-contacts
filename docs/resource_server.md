@@ -53,6 +53,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:isOrg`); part of the contract, see [Cards](#cards-jscontact) |
 | `EXTERNAL_API` | all enabled | endpoints served, and the interaction kinds each app may report (see below) |
 | `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind |
+| `OTHER_CONTACTS_KINDS` | `share,email_sent,event_invite,mention` | kinds that keep an unknown address in the user's other contacts, see [`POST /interactions/`](#post-interactions) |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
@@ -155,7 +156,8 @@ with nothing to say are left out.
   "titles": {"t1": {"kind": "title", "name": "Conseiller municipal"}},
   "media": {"m1": {"kind": "photo", "uri": "https://cdn.example/felix.png"}},
   "numerique.gouv.fr:isOrg": false,
-  "numerique.gouv.fr:source": ""
+  "numerique.gouv.fr:source": "",
+  "numerique.gouv.fr:isOther": false
 }
 ```
 
@@ -173,6 +175,7 @@ with nothing to say are left out.
 | photo (https only; inline photos are left out) | `media.m1.uri` |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
+| in the user's other contacts | `numerique.gouv.fr:isOther` |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
 
 - **Vendor properties** (RFC 9553, 1.8) carry what JSContact has no
@@ -199,7 +202,8 @@ characters. Addresses are also split into words, so "dubois" finds
 `claire.dubois@…`. A query made of digits looks up phone numbers.
 
 Contacts without an email are left out (apps invite by email), and so is
-the user's own card. Order:
+the user's own card. The user's other contacts are in the results. Their
+cards have `numerique.gouv.fr:isOther: true`. Order:
 
 1. what the user picked, by decayed rank (see [Ranking](#ranking));
 2. the user's favorites;
@@ -216,7 +220,8 @@ returned.
      "kind": "individual", "name": {"full": "Félix Marchand"},
      "emails": {"e1": {"address": "felix.marchand@brigny.example",
                        "contexts": {"work": true}, "pref": 1}},
-     "numerique.gouv.fr:isOrg": false, "numerique.gouv.fr:source": ""},
+     "numerique.gouv.fr:isOrg": false, "numerique.gouv.fr:source": "",
+     "numerique.gouv.fr:isOther": false},
     {"@type": "Card", "version": "1.0", "uid": "urn:uuid:5d0b…",
      "kind": "group", "name": {"full": "Marchés publics"},
      "emails": {"e1": {"address": "marches@brigny.example", "pref": 1}},
@@ -238,7 +243,7 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   "items": [
     {"uid": "urn:uuid:79aa…"},
     {"uid": "urn:uuid:02e2…"},
-    {"email": "bob.martin@example.org"}
+    {"email": "bob.martin@example.org", "name": "Bob Martin"}
   ]
 }
 ```
@@ -252,8 +257,16 @@ happened**, so the ranking reflects real shares and messages, not clicks.
 - **Items by address** (`email`): for an app that only knows addresses
   (Messages, Calendars). Contacts finds the row behind it: a contact the user
   sees with that address, their own cards before the organization's, then a
-  group with that address (a shared mailbox). An address matching nothing
-  is ignored (**nothing is created**), and so is the user's own.
+  group with that address (a shared mailbox). The user's own address is
+  ignored.
+- **Other contacts**: Contacts keeps an address that matches nothing in a
+  private list of the user, their other contacts. Only the kinds in
+  `OTHER_CONTACTS_KINDS` do this. For the other kinds, the address is
+  ignored. `name` is optional: the first name that Contacts gets for the
+  address stays. Other contacts are not in the address book: the web
+  contact list, CardDAV, exports and groups do not show them. The search
+  shows them. When the user saves a contact with the same address, the
+  other contact goes away and the contact gets its rank.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
 item is exactly one `uid` or one `email`. Uids the user can't see are
@@ -276,8 +289,7 @@ its members.
 Writing to someone says more than receiving mail from them. In an event
 with more than `INTERACTION_MASS_THRESHOLD` people (10), each person gets
 the kind's weight times `threshold / n`. A message to 200 people says little
-about any of them. Addresses matching nothing still count as people in the
-event.
+about any of them. Ignored addresses still count as people in the event.
 
 `INTERACTION_KINDS` sets the weights. Like `EXTERNAL_API`, it is a Python
 dict literal, and it replaces the whole default. Thus the value must list
@@ -320,7 +332,9 @@ channel only acts for its organization's users. With a user token,
 ```
 
 - **`201`** with the card of a new personal contact of the user. `name` is
-  optional: without it the contact shows its address.
+  optional: without it the contact shows its address. An address in the
+  user's other contacts moves into their address book, with the same
+  `uid`.
 - **`200`** with the card of the contact the user already sees under that address,
   their own or the organization's: calling twice is harmless.
 - **`400`** for an invalid address or the user's own.

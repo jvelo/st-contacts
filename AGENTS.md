@@ -97,6 +97,9 @@ make test-front         # vitest
   External interaction reports and "Add as contact" use
   `user_transactions.serialize_for_user` before reads and writes. This per-user lock
   does not cover ordinary contact writes; see the helper's docstring for lock order.
+- `Contact.objects` leaves out the collected rows ("Other contacts").
+  `Contact.all_objects` holds them too. Joins and annotations from other
+  models do not use the manager: filter `collected` there.
 - Ruff line length 88; pylint must stay at 10.0; frontend must pass
   `pnpm run format && pnpm run lint` (`lint` includes `ts:check`).
 - When you upgrade the backend Python or uv, keep the uv version of
