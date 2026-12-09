@@ -766,6 +766,11 @@ class Base(Configuration):
         environ_name="OTHER_CONTACTS_KINDS",
         environ_prefix=None,
     )
+    # Factor on the rank of an other contact in the search: below 1, a saved
+    # contact with the same score comes first. The stored score stays whole.
+    OTHER_CONTACTS_RANK_WEIGHT = values.FloatValue(
+        0.5, environ_name="OTHER_CONTACTS_RANK_WEIGHT", environ_prefix=None
+    )
     # An interaction with more people than this (a mass mailing, a share
     # with a whole team) weighs threshold / n per person.
     INTERACTION_MASS_THRESHOLD = values.PositiveIntegerValue(

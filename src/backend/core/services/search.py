@@ -37,6 +37,7 @@ address.
 
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.db.models import Count, F, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce, Lower
 
@@ -292,8 +293,11 @@ class _Search:
         # query has no filter: the "people you share with" list.
         match = self.query.anywhere() if self.query else Q()
 
-        def ranked_rows(queryset, kind, target, *, overlays=False):
-            """*queryset* rows the user picked, with their rank, best first."""
+        def ranked_rows(queryset, kind, target, *, overlays=False, weight=1.0):
+            """*queryset* rows the user picked, with their rank, best first.
+
+            The rank is the decayed score times *weight*.
+            """
             field = f"{kind}_id"
             # Never loaded in Python: a sliced queryset stays lazy, and
             # Django inlines it as a subquery, IN (SELECT ... LIMIT 1000).
@@ -315,7 +319,7 @@ class _Search:
             return [
                 (row.rank, kind, row)
                 for row in queryset.filter(picked)
-                .annotate(rank=Coalesce(Subquery(rank), Value(0.0)))
+                .annotate(rank=Coalesce(Subquery(rank), Value(0.0)) * Value(weight))
                 .order_by(F("rank").desc(), "pk")[:size]
             ]
 
@@ -329,7 +333,12 @@ class _Search:
                 overlays=True,
             )
             rows += ranked_rows(organization, CONTACT, OuterRef("pk"))
-            rows += ranked_rows(handle_book(self.user), HANDLE, OuterRef("pk"))
+            rows += ranked_rows(
+                handle_book(self.user),
+                HANDLE,
+                OuterRef("pk"),
+                weight=settings.OTHER_CONTACTS_RANK_WEIGHT,
+            )
         if GROUP in self.kinds:
             rows += ranked_rows(group_book(self.user), GROUP, OuterRef("pk"))
         # Merge the lists, each already sorted by rank. sort() is

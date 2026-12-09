@@ -56,6 +56,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `OTHER_CONTACTS_KINDS` | `share,email_sent,event_invite,mention` | interaction kinds that add an unknown address to the other contacts of the user, see [`POST /interactions/`](#post-interactions) |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
+| `OTHER_CONTACTS_RANK_WEIGHT` | `0.5` | factor on the rank of an other contact in the search, see [Ranking](#ranking) |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
 | `API_EXTERNAL_SEARCH_THROTTLE_RATE` | `300/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_THROTTLE_RATE` | `60/minute` | per user |
@@ -389,6 +390,11 @@ someone written to every week this month outranks someone shared with often
 a year ago. The decay is applied in SQL when reading: no background
 job. A pick of an overlay is stored on the row it covers, like group
 memberships, so the history survives dropping the overlay.
+
+The search multiplies the rank of an other contact by
+`OTHER_CONTACTS_RANK_WEIGHT` (0.5). So a saved contact comes before an
+other contact with the same score. The stored score does not change. When
+the other contact becomes a contact, the contact gets the whole score.
 
 ## Performance
 

@@ -222,6 +222,61 @@ def test_other_contacts_rank_with_the_contacts(api, user):
     ]
 
 
+def _emails(api):
+    return [card_email(card) for card in _results(api.get(SEARCH))]
+
+
+def test_a_contact_comes_before_an_other_contact_with_the_same_score(api, user):
+    """The weight puts a contact first, before the names."""
+    bob = contact(user, full_name="Zoe", emails=("zoe@example.org",))
+    models.Interaction.record(user, contact=bob, weight=2.0)
+    _handle(user, "amy@example.org", name="Amy", score=2.0)
+
+    assert _emails(api) == ["zoe@example.org", "amy@example.org"]
+
+
+def test_an_other_contact_with_more_than_twice_the_score_comes_first(api, user):
+    """Half of 4.5 is more than 2."""
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=bob, weight=2.0)
+    _handle(user, "sam@example.org", score=4.5)
+
+    assert _emails(api) == ["sam@example.org", "bob@example.org"]
+
+
+def test_the_setting_sets_the_weight(api, user, settings):
+    """At 1, an other contact ranks as a contact with the same score."""
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=bob, weight=2.0)
+    _handle(user, "sam@example.org", score=3.0)
+
+    assert _emails(api) == ["bob@example.org", "sam@example.org"]
+    settings.OTHER_CONTACTS_RANK_WEIGHT = 1.0
+    assert _emails(api) == ["sam@example.org", "bob@example.org"]
+
+
+def test_the_weight_leaves_the_stored_score(api, user):
+    """The search weighs the rank it reads, not the score it stores."""
+    handle = _handle(user, "sam@example.org", score=3.0)
+
+    _results(api.get(SEARCH))
+
+    assert models.Interaction.objects.get(handle=handle).score == pytest.approx(3.0)
+
+
+def test_a_promoted_contact_ranks_with_its_whole_score(api, user):
+    """The contact gets the whole score, and the weight no longer applies."""
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=bob, weight=2.0)
+    _handle(user, "sam@example.org", score=3.0)
+    assert _emails(api) == ["bob@example.org", "sam@example.org"]
+
+    sam = contact(user, full_name="Sam", emails=("sam@example.org",))
+
+    assert models.Interaction.objects.get(contact=sam).score == pytest.approx(3.0)
+    assert _emails(api) == ["sam@example.org", "bob@example.org"]
+
+
 def test_a_query_matches_an_other_contact_by_name_or_address(api, user):
     """A query matches an other contact on its name or address."""
     _handle(user, "sam@example.org", name="Sam Stranger")
