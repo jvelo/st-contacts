@@ -186,9 +186,6 @@ class AddContactView(ExternalAPIView):
             raise exceptions.ValidationError({"email": "This is your own address."})
 
         with user_transactions.serialize_for_user(user):
-            models.lock_addresses(
-                models.HandleKind.EMAIL, [models.normalize_email(email)]
-            )
             existing = address_book.find(user, email)
             if existing is not None:
                 return response.Response(jscontact.contact_card(existing))

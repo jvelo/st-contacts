@@ -1518,7 +1518,7 @@ class CollectedHandle(BaseModel):
     @classmethod
     def _absorb(cls, contacts):
         by_address = defaultdict(list)
-        owners, organization_contacts = set(), []
+        owners, organizations = set(), set()
         for contact in contacts:
             if contact.deleted_at is not None:
                 continue
@@ -1527,25 +1527,21 @@ class CollectedHandle(BaseModel):
             if contact.scope == Scope.PERSONAL:
                 owners.add(contact.owner_id)
             else:
-                organization_contacts.append(contact)
+                organizations.add(contact.organization_id)
         if not by_address:
             return 0
         lock_addresses(HandleKind.EMAIL, by_address)
         handles = (
             cls.objects.filter(
                 models.Q(user_id__in=owners)
-                | models.Q(
-                    user__organization_id__in={
-                        contact.organization_id for contact in organization_contacts
-                    }
-                ),
+                | models.Q(user__organization_id__in=organizations),
                 kind=HandleKind.EMAIL,
                 value__in=by_address,
             )
             .select_related("user")
             .prefetch_related("interactions")
         )
-        overlays = _overlays(organization_contacts, {h.user_id for h in handles})
+        overlays = _overlays(contacts, {handle.user_id for handle in handles})
         merged = 0
         for handle in handles:
             target = next(
@@ -1590,13 +1586,14 @@ def _overlays(contacts, user_ids):
 def _takes(handle, contact, overlays):
     """Whether *contact* takes *handle*: its user sees the contact at its address.
 
-    A user with an overlay of an organization contact sees the overlay. A
-    trashed overlay takes nothing.
+    A user with an overlay of the contact sees the overlay. A trashed overlay
+    takes nothing.
     """
     user = handle.user
     if contact.scope == Scope.PERSONAL:
-        return contact.owner_id == user.pk
-    if contact.organization_id != user.organization_id:
+        if contact.owner_id != user.pk:
+            return False
+    elif contact.organization_id != user.organization_id:
         return False
     overlay = overlays.get((user.pk, contact.pk))
     if overlay is None:

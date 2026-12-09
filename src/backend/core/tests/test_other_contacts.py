@@ -207,43 +207,50 @@ def test_an_organization_contact_takes_the_handles_of_its_members(user):
     assert models.Interaction.objects.filter(contact=shared).count() == 2
 
 
-def _shared_with_overlay(user, overlay_emails):
-    """An organization contact and *user*'s overlay of it.
+def _parent_with_overlay(user, scope, overlay_emails):
+    """A read-only contact in *scope* and *user*'s overlay of it.
 
     With *overlay_emails*, the overlay overrides the addresses.
     """
-    shared = factories.ContactFactory(
-        owner=None, organization=user.organization, scope=Scope.ORGANIZATION
-    )
+    if scope == Scope.PERSONAL:
+        parent = factories.ContactFactory(
+            owner=user, source="directory", external_id="uid=sam"
+        )
+    else:
+        parent = factories.ContactFactory(
+            owner=None, organization=user.organization, scope=Scope.ORGANIZATION
+        )
     models.Contact.objects.create(
         owner=user,
         organization=user.organization,
-        overlay_of=shared,
+        overlay_of=parent,
         emails=[{"type": "", "value": email} for email in overlay_emails],
         overridden_fields=["emails"] if overlay_emails else [],
     )
-    return shared
+    return parent
 
 
-def test_an_overlay_that_overrides_the_addresses_keeps_the_handle(user):
+@pytest.mark.parametrize("scope", [Scope.PERSONAL, Scope.ORGANIZATION])
+def test_an_overlay_that_overrides_the_addresses_keeps_the_handle(user, scope):
     _handle(user, "sam@example.org")
-    shared = _shared_with_overlay(user, ["other@example.org"])
+    parent = _parent_with_overlay(user, scope, ["other@example.org"])
 
-    shared.emails = [{"type": "", "value": "sam@example.org"}]
-    shared.save()
+    parent.emails = [{"type": "", "value": "sam@example.org"}]
+    parent.save()
 
     assert models.CollectedHandle.objects.filter(user=user).exists()
 
 
-def test_an_overlay_that_keeps_the_addresses_takes_the_handle(user):
+@pytest.mark.parametrize("scope", [Scope.PERSONAL, Scope.ORGANIZATION])
+def test_an_overlay_that_keeps_the_addresses_takes_the_handle(user, scope):
     _handle(user, "sam@example.org")
-    shared = _shared_with_overlay(user, [])
+    parent = _parent_with_overlay(user, scope, [])
 
-    shared.emails = [{"type": "", "value": "sam@example.org"}]
-    shared.save()
+    parent.emails = [{"type": "", "value": "sam@example.org"}]
+    parent.save()
 
     assert not models.CollectedHandle.objects.exists()
-    assert models.Interaction.objects.get().contact == shared
+    assert models.Interaction.objects.get().contact == parent
 
 
 def test_any_save_takes_the_other_contact_over(user):

@@ -380,6 +380,35 @@ def test_add_as_contact_waits_for_a_report_of_the_address(api, user):
     models.User.objects.all().delete()
 
 
+@pytest.mark.django_db(transaction=True)
+def test_add_as_contact_waits_for_a_save_of_the_address(api, user):
+    """A save holds the CardDAV counter, then the address: no deadlock."""
+    outcome = {}
+
+    def add():
+        try:
+            outcome["status"] = api.post(
+                ADD, {"email": "sam@example.org"}, format="json"
+            ).status_code
+        finally:
+            connection.close()
+
+    with transaction.atomic():
+        contact(user, emails=["other@example.org"])
+        thread = threading.Thread(target=add)
+        thread.start()
+        thread.join(0.5)
+        assert thread.is_alive()
+        contact(user, emails=["sam@example.org"])
+    thread.join(10)
+
+    assert outcome == {"status": 201}
+    assert models.Contact.objects.count() == 3
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
 def test_an_address_too_long_to_keep_is_refused(messages_api):
     """The address of an other contact has at most 254 characters."""
     address = f"{'a' * 64}@{'b' * 60}.{'c' * 60}.{'d' * 60}.{'e' * 10}.org"
