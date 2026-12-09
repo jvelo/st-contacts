@@ -1,8 +1,8 @@
 """Other contacts: the addresses a user interacts with but has no contact for.
 
-A ``Handle`` holds one of them. Interactions reported by address create it
+A ``CollectedHandle`` holds one of them. Interactions reported by address create it
 (for the kinds in ``OTHER_CONTACTS_KINDS``) and the search suggests it.
-When a contact the user sees gets the address, ``Handle.absorb`` moves the
+When a contact the user sees gets the address, ``CollectedHandle.absorb`` moves the
 handle's score to that contact and deletes the handle: one person never
 shows twice.
 """
@@ -18,15 +18,15 @@ def find(user, address, *, name="", create=False):
     """
     address = models.normalize_email(address)
     name = (name or "").strip()[:255]
-    handles = models.Handle.objects.filter(
+    handles = models.CollectedHandle.objects.filter(
         user=user, kind=models.HandleKind.EMAIL, value=address
     )
     if create:
-        handle = models.Handle(
+        handle = models.CollectedHandle(
             user=user, kind=models.HandleKind.EMAIL, value=address, name=name
         )
         handle.search_text, handle.sort_key = handle.compute_search_fields()
-        models.Handle.objects.bulk_create([handle], ignore_conflicts=True)
+        models.CollectedHandle.objects.bulk_create([handle], ignore_conflicts=True)
     handle = handles.first()
     if handle is None or handle.name or not name:
         return handle

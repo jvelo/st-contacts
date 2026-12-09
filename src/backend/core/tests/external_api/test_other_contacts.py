@@ -52,7 +52,7 @@ def test_an_unknown_address_becomes_an_other_contact(messages_api, user):
     """An unknown address becomes an other contact, with its score."""
     _send(messages_api, {"email": "Stranger@Example.org", "name": "Sam Stranger"})
 
-    handle = models.Handle.objects.get()
+    handle = models.CollectedHandle.objects.get()
     assert (handle.user, handle.kind, handle.value, handle.name) == (
         user,
         models.HandleKind.EMAIL,
@@ -73,7 +73,7 @@ def test_the_same_address_twice_is_one_other_contact(messages_api):
     _send(messages_api, {"email": "sam@example.org"})
     _send(messages_api, {"email": "SAM@example.org"})
 
-    assert models.Handle.objects.count() == 1
+    assert models.CollectedHandle.objects.count() == 1
     assert models.Interaction.objects.get().count == 2
 
 
@@ -83,7 +83,7 @@ def test_find_creates_one_handle_only(user):
     second = handles.find(user, "sam@example.org", create=True)
 
     assert first == second
-    assert models.Handle.objects.count() == 1
+    assert models.CollectedHandle.objects.count() == 1
 
 
 def test_the_first_name_stays(messages_api):
@@ -92,7 +92,7 @@ def test_the_first_name_stays(messages_api):
     _send(messages_api, {"email": "sam@example.org", "name": "Sam"})
     _send(messages_api, {"email": "sam@example.org", "name": "Samuel"})
 
-    handle = models.Handle.objects.get()
+    handle = models.CollectedHandle.objects.get()
     assert handle.name == "Sam"
     assert " sam" in handle.search_text
     assert handle.sort_key == "sam"
@@ -102,7 +102,7 @@ def test_a_kind_off_the_list_creates_nothing(messages_api):
     """An email received does not create an other contact."""
     _send(messages_api, {"email": "spam@example.org"}, kind="email_received")
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     assert not models.Interaction.objects.exists()
 
 
@@ -119,17 +119,17 @@ def test_the_setting_lists_the_kinds(messages_api, settings):
     settings.OTHER_CONTACTS_KINDS = ["email_received"]
 
     _send(messages_api, {"email": "sam@example.org"})
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
 
     _send(messages_api, {"email": "sam@example.org"}, kind="email_received")
-    assert models.Handle.objects.count() == 1
+    assert models.CollectedHandle.objects.count() == 1
 
 
 def test_the_users_own_address_creates_nothing(messages_api, user):
     """The user's own address never becomes an other contact."""
     _send(messages_api, {"email": user.email.upper()})
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
 
 
 def test_a_known_address_counts_on_the_contact(messages_api, user):
@@ -139,7 +139,7 @@ def test_a_known_address_counts_on_the_contact(messages_api, user):
 
     _send(messages_api, {"email": "bob@example.org"}, {"email": "org@example.org"})
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     assert {row.contact_id for row in models.Interaction.objects.all()} == {
         bob.pk,
         org_card.pk,
@@ -152,7 +152,7 @@ def test_another_users_contact_is_unknown(messages_api, user):
 
     _send(messages_api, {"email": "b@x.org"})
 
-    assert models.Handle.objects.get().user == user
+    assert models.CollectedHandle.objects.get().user == user
 
 
 def test_a_uid_of_a_handle_counts_on_it(api, user):
@@ -334,7 +334,7 @@ def test_add_as_contact_takes_the_other_contact_over(api, user):
     response = api.post(ADD, {"email": "sam@example.org"}, format="json")
 
     assert response.status_code == 201
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     created = models.Contact.objects.get()
     interaction = models.Interaction.objects.get(user=user)
     assert interaction.contact == created

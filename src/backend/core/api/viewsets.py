@@ -698,7 +698,7 @@ class HandleViewSet(
     the other contact then goes away.
     """
 
-    queryset = models.Handle.objects.none()
+    queryset = models.CollectedHandle.objects.none()
     serializer_class = serializers.HandleSerializer
     permission_classes = [permissions.IsEntitledToAccess]
     pagination_class = Pagination
@@ -709,9 +709,9 @@ class HandleViewSet(
             .with_rank()
             .values("rank")[:1]
         )
-        queryset = models.Handle.objects.filter(user=self.request.user).annotate(
-            rank=Coalesce(Subquery(rank), Value(0.0))
-        )
+        queryset = models.CollectedHandle.objects.filter(
+            user=self.request.user
+        ).annotate(rank=Coalesce(Subquery(rank), Value(0.0)))
         if query := Query.parse(self.request.query_params.get("q", "")):
             queryset = queryset.filter(query.anywhere())
         return queryset.order_by(F("rank").desc(), "sort_key", "pk")

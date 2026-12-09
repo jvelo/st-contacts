@@ -29,7 +29,7 @@ numbers, not the job title, notes or addresses
 (``core.utils.build_search_text``). So "mai" also finds everyone whose
 company is "Mairie de Brigny".
 
-The user's other contacts (``core.models.Handle``: addresses they
+The user's other contacts (``core.models.CollectedHandle``: addresses they
 interacted with but have no contact for) are individuals too: they join
 the contacts in every queue but the favorites, matched on their name and
 address.
@@ -178,7 +178,7 @@ def group_book(user):
 
 def handle_book(user):
     """The user's other contacts."""
-    return models.Handle.objects.filter(user=user)
+    return models.CollectedHandle.objects.filter(user=user)
 
 
 def with_members_count(groups, user):

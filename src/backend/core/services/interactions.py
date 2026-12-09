@@ -89,7 +89,7 @@ def _visible(user, items):
         .select_related("overlay_of")
     )
     groups = models.ContactGroup.objects.visible_to(user).filter(pk__in=ids)
-    own_handles = models.Handle.objects.filter(user=user, pk__in=ids)
+    own_handles = models.CollectedHandle.objects.filter(user=user, pk__in=ids)
     return [*contacts, *groups, *own_handles]
 
 
@@ -97,7 +97,7 @@ def _target(row):
     """The key the score of *row* is stored under: a contact's canonical row."""
     if isinstance(row, models.ContactGroup):
         return (GROUP, row.pk)
-    if isinstance(row, models.Handle):
+    if isinstance(row, models.CollectedHandle):
         return (HANDLE, row.pk)
     return (CONTACT, row.overlay_of_id or row.pk)
 

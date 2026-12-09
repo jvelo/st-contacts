@@ -670,7 +670,7 @@ class Contact(BaseModel):
         with transaction.atomic():
             super().save(*args, **kwargs)
             if update_fields is None or {"emails", "deleted_at"} & set(update_fields):
-                Handle.absorb([self])
+                CollectedHandle.absorb([self])
 
     @property
     def is_org_contact(self):
@@ -1450,7 +1450,7 @@ class HandleKind(models.TextChoices):
     EMAIL = "email", "Email"
 
 
-class Handle(BaseModel):
+class CollectedHandle(BaseModel):
     """An address a user interacted with that is not in their contacts.
 
     The "Other contacts" of the user: other Suite apps report interactions
@@ -1473,9 +1473,9 @@ class Handle(BaseModel):
     sort_key = models.CharField(max_length=255, blank=True, editable=False)
 
     class Meta:
-        db_table = "contacts_handle"
-        verbose_name = "handle"
-        verbose_name_plural = "handles"
+        db_table = "contacts_collected_handle"
+        verbose_name = "collected handle"
+        verbose_name_plural = "collected handles"
         constraints = [
             # Value first: also finds the handles of an address, any user.
             models.UniqueConstraint(
@@ -1628,7 +1628,7 @@ class Interaction(BaseModel):
         related_name="interactions",
     )
     handle = models.ForeignKey(
-        Handle,
+        CollectedHandle,
         on_delete=models.CASCADE,
         null=True,
         blank=True,

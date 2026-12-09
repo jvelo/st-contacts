@@ -1,6 +1,6 @@
 """Other contacts in the web app: list, delete, and the address book writes.
 
-An other contact (``Handle``) goes away when a contact the user sees gets
+An other contact (``CollectedHandle``) goes away when a contact the user sees gets
 its address: its score moves to the contact.
 """
 
@@ -75,17 +75,17 @@ def test_list_by_rank(client, user):
     assert response.status_code == 200
     assert response.json()["results"] == [
         {
-            "id": str(models.Handle.objects.get(value="often@example.org").pk),
+            "id": str(models.CollectedHandle.objects.get(value="often@example.org").pk),
             "name": "",
             "email": "often@example.org",
         },
         {
-            "id": str(models.Handle.objects.get(value="rare@example.org").pk),
+            "id": str(models.CollectedHandle.objects.get(value="rare@example.org").pk),
             "name": "Rare",
             "email": "rare@example.org",
         },
         {
-            "id": str(models.Handle.objects.get(value="old@example.org").pk),
+            "id": str(models.CollectedHandle.objects.get(value="old@example.org").pk),
             "name": "",
             "email": "old@example.org",
         },
@@ -112,7 +112,7 @@ def test_delete_removes_the_other_contact_and_its_score(client, user):
 
     assert client.delete(f"{URL}{handle.pk}/").status_code == 204
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     assert not models.Interaction.objects.exists()
 
 
@@ -120,7 +120,7 @@ def test_cannot_delete_another_users(client, user):
     handle = _handle(factories.UserFactory(), "sam@example.org")
 
     assert client.delete(f"{URL}{handle.pk}/").status_code == 404
-    assert models.Handle.objects.exists()
+    assert models.CollectedHandle.objects.exists()
 
 
 def test_no_other_write(client, user):
@@ -146,7 +146,7 @@ def test_web_create_takes_the_other_contact_over(client, user):
     )
 
     assert response.status_code == 201, response.content
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     interaction = models.Interaction.objects.get()
     assert str(interaction.contact_id) == response.json()["id"]
     assert (interaction.score, interaction.count) == (pytest.approx(3.0), 1)
@@ -164,7 +164,7 @@ def test_web_update_takes_the_other_contact_over(client, user):
     )
 
     assert response.status_code == 200, response.content
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     interaction = models.Interaction.objects.get()
     # The handle's score, decayed by one half-life, joins the contact's.
     assert interaction.score == pytest.approx(2.0, rel=1e-3)
@@ -177,7 +177,7 @@ def test_restore_takes_the_other_contact_over(client, user):
 
     assert client.post(f"{CONTACTS_URL}{sam.pk}/restore/").status_code == 200
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     assert models.Interaction.objects.get().contact == sam
 
 
@@ -185,8 +185,8 @@ def test_a_trashed_contact_does_not_take_it(user):
     sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
     _handle(user, "sam@example.org")
 
-    assert models.Handle.absorb([sam]) == 0
-    assert models.Handle.objects.exists()
+    assert models.CollectedHandle.absorb([sam]) == 0
+    assert models.CollectedHandle.objects.exists()
 
 
 def test_an_organization_contact_takes_the_handles_of_its_members(user):
@@ -201,7 +201,9 @@ def test_an_organization_contact_takes_the_handles_of_its_members(user):
         emails=[{"type": "", "value": "sam@example.org"}],
     )
 
-    assert list(models.Handle.objects.values_list("user", flat=True)) == [stranger.pk]
+    assert list(models.CollectedHandle.objects.values_list("user", flat=True)) == [
+        stranger.pk
+    ]
     assert models.Interaction.objects.filter(contact=shared).count() == 2
 
 
@@ -211,7 +213,7 @@ def test_any_save_takes_the_other_contact_over(user):
 
     sam = _contact(user, "sam@example.org")
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     assert models.Interaction.objects.get().contact == sam
 
 
@@ -222,15 +224,15 @@ def test_a_save_that_keeps_the_addresses_takes_nothing(user):
 
     sam.save(update_fields=["full_name", "updated_at"])
 
-    assert models.Handle.objects.exists()
+    assert models.CollectedHandle.objects.exists()
 
 
 def test_a_personal_contact_takes_only_its_owners_handle(user):
     colleague = factories.UserFactory(organization=user.organization)
     _handle(colleague, "sam@example.org")
 
-    assert models.Handle.absorb([_contact(user, "sam@example.org")]) == 0
-    assert models.Handle.objects.get().user == colleague
+    assert models.CollectedHandle.absorb([_contact(user, "sam@example.org")]) == 0
+    assert models.CollectedHandle.objects.get().user == colleague
 
 
 def test_import_takes_the_other_contacts_over(user):
@@ -243,7 +245,7 @@ def test_import_takes_the_other_contacts_over(user):
     result = import_contacts(user, "vcf", data)
 
     assert result["imported"] == 1
-    assert list(models.Handle.objects.values_list("value", flat=True)) == [
+    assert list(models.CollectedHandle.objects.values_list("value", flat=True)) == [
         "kept@example.org"
     ]
     assert models.Interaction.objects.get(contact__isnull=False).contact.full_name == (
@@ -312,7 +314,7 @@ def test_a_merge_waits_for_a_report_of_the_address():
         assert not merged.wait(0.5)
     assert merged.wait(10)
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     assert models.Interaction.objects.get().count == 2
 
     models.Contact.objects.all().delete()
@@ -330,7 +332,7 @@ def test_a_report_waits_for_a_merge_and_goes_to_the_contact():
         assert not reported.wait(0.5)
     assert reported.wait(10)
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     interaction = models.Interaction.objects.get()
     assert (interaction.contact, interaction.count) == (sam, 2)
 

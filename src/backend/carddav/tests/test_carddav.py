@@ -1550,7 +1550,7 @@ def test_put_takes_the_other_contact_over(auth, user):
 
     assert put(auth, f"{PERSONAL}{uuid.uuid4()}.vcf", VCARD).status_code == 201
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
     interaction = models.Interaction.objects.get()
     assert interaction.contact == models.Contact.objects.get(owner=user)
     assert interaction.score == pytest.approx(2.0)
@@ -1562,7 +1562,7 @@ def test_put_update_takes_the_other_contact_over(auth, user):
 
     assert put(auth, f"{PERSONAL}{contact.id}.vcf", VCARD).status_code == 204
 
-    assert not models.Handle.objects.exists()
+    assert not models.CollectedHandle.objects.exists()
 
 
 def test_other_contacts_are_not_served(auth, user):

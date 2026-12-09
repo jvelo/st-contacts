@@ -136,7 +136,7 @@ class HandleSerializer(serializers.ModelSerializer):
     email = serializers.CharField(source="value", read_only=True)
 
     class Meta:
-        model = models.Handle
+        model = models.CollectedHandle
         fields = ["id", "name", "email"]
         read_only_fields = fields
 

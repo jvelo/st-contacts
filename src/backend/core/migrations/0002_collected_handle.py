@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='Handle',
+            name='CollectedHandle',
             fields=[
                 ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='primary key for the record as UUID', primary_key=True, serialize=False, verbose_name='id')),
                 ('created_at', models.DateTimeField(auto_now_add=True, help_text='date and time at which a record was created', verbose_name='created on')),
@@ -26,9 +26,9 @@ class Migration(migrations.Migration):
                 ('sort_key', models.CharField(blank=True, editable=False, max_length=255)),
             ],
             options={
-                'verbose_name': 'handle',
-                'verbose_name_plural': 'handles',
-                'db_table': 'contacts_handle',
+                'verbose_name': 'collected handle',
+                'verbose_name_plural': 'collected handles',
+                'db_table': 'contacts_collected_handle',
             },
         ),
         migrations.RemoveConstraint(
@@ -36,14 +36,14 @@ class Migration(migrations.Migration):
             name='interaction_one_target',
         ),
         migrations.AddField(
-            model_name='handle',
+            model_name='collectedhandle',
             name='user',
             field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='handles', to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name='interaction',
             name='handle',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='interactions', to='core.handle'),
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='interactions', to='core.collectedhandle'),
         ),
         migrations.AddConstraint(
             model_name='interaction',
@@ -54,7 +54,7 @@ class Migration(migrations.Migration):
             constraint=models.UniqueConstraint(condition=models.Q(('handle__isnull', False)), fields=('user', 'handle'), name='unique_interaction_user_handle'),
         ),
         migrations.AddConstraint(
-            model_name='handle',
+            model_name='collectedhandle',
             constraint=models.UniqueConstraint(fields=('value', 'kind', 'user'), name='unique_handle_value_kind_user'),
         ),
     ]
