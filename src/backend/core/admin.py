@@ -130,24 +130,49 @@ class WriteBoundaryAdmin(admin.ModelAdmin):
         posted = request.POST.get("organization")
         return {posted} if posted else set()
 
+    @staticmethod
+    def _in_boundary(organizations, write):
+        """Call *write* in the boundary of the organizations *organizations* gives.
+
+        The organizations are read again under the locks. When a row moved
+        while the write waited, the boundary starts again with the new
+        organizations too.
+        """
+        held = {str(pk) for pk in organizations()}
+        while True:
+            with locks.organization_write(*held):
+                current = {str(pk) for pk in organizations()}
+                if current <= held:
+                    return write()
+            held |= current
+
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         """Add or change a row in the write boundary."""
         if request.method != "POST":
             return super().changeform_view(request, object_id, form_url, extra_context)
-        with locks.organization_write(*self._organizations(request, object_id)):
-            return super().changeform_view(request, object_id, form_url, extra_context)
+        change = super().changeform_view
+        return self._in_boundary(
+            lambda: self._organizations(request, object_id),
+            lambda: change(request, object_id, form_url, extra_context),
+        )
 
     def delete_view(self, request, object_id, extra_context=None):
         """Delete a row in the write boundary."""
         if request.method != "POST":
             return super().delete_view(request, object_id, extra_context)
-        with locks.organization_write(*self._organizations(request, object_id)):
-            return super().delete_view(request, object_id, extra_context)
+        delete = super().delete_view
+        return self._in_boundary(
+            lambda: self._organizations(request, object_id),
+            lambda: delete(request, object_id, extra_context),
+        )
 
     def delete_queryset(self, request, queryset):
         """Delete the selected rows in the write boundary."""
-        with locks.organization_write(*self._organizations_of(queryset)):
-            super().delete_queryset(request, queryset)
+        delete = super().delete_queryset
+        self._in_boundary(
+            lambda: self._organizations_of(queryset),
+            lambda: delete(request, queryset),
+        )
 
 
 @admin.register(models.ContactLabel)

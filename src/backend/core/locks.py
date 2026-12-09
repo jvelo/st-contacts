@@ -37,6 +37,7 @@ from contextlib import contextmanager
 from logging import getLogger
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
 
 logger = getLogger(__name__)
@@ -80,28 +81,30 @@ def organization_write(*organization_ids):
             setattr(connection, _HELD, None)
 
 
+class OrganizationChanged(PermissionDenied):
+    """The user moved to another organization after the request was authorized."""
+
+
 @contextmanager
 def user_write(user):
     """Run the block in the write boundary of *user*'s organization.
 
     A login can move the user to another organization
-    (``core.authentication.backends``) after *user* was loaded. Once the
-    lock is held, the user's organization is read again: if it changed,
-    the boundary starts again on the new one, and *user* gets it.
+    (``core.authentication.backends``) after the request was authorized
+    with *user* as it was loaded. Once the lock is held, the user's
+    organization is read again: if it changed, the write is refused with
+    ``OrganizationChanged``, a 403. A new request authorizes it again.
     """
-    while True:
-        organization_id = user.organization_id
-        with organization_write(organization_id):
-            current = (
-                get_user_model()
-                .objects.filter(pk=user.pk)
-                .values_list("organization_id", flat=True)
-                .get()
-            )
-            if current == organization_id:
-                yield
-                return
-        user.refresh_from_db(fields=["organization"])
+    with organization_write(user.organization_id):
+        current = (
+            get_user_model()
+            .objects.filter(pk=user.pk)
+            .values_list("organization_id", flat=True)
+            .get()
+        )
+        if current != user.organization_id:
+            raise OrganizationChanged("The user moved to another organization.")
+        yield
 
 
 def after_transaction(write):

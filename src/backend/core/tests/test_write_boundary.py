@@ -4,9 +4,12 @@
 
 import base64
 import threading
+from contextlib import contextmanager
 
 from django.conf import settings
+from django.contrib import admin
 from django.db import connection, transaction
+from django.db.models.signals import pre_delete
 from django.test import Client
 
 import pytest
@@ -14,8 +17,8 @@ import responses
 from rest_framework.test import APIClient
 
 from core import factories, locks, models
-from core.authentication.backends import resolve_organization
-from core.enums import ChannelScope
+from core.authentication.backends import _move_user, resolve_organization
+from core.enums import ChannelScope, Scope
 from core.tests.external_api.conftest import introspection
 
 from carddav.models import ContactChange, SyncCounter
@@ -347,13 +350,13 @@ def test_a_nested_boundary_reuses_the_locks_it_holds():
 
 
 @pytest.mark.django_db
-def test_a_user_write_follows_a_move_of_the_user():
+def test_a_user_write_after_a_move_of_the_user_is_refused():
     user = factories.UserFactory()
     target = factories.OrganizationFactory()
     models.User.objects.filter(pk=user.pk).update(organization=target)
 
-    with locks.user_write(user):
-        assert user.organization_id == target.pk
+    with pytest.raises(locks.OrganizationChanged), locks.user_write(user):
+        pass
 
 
 @pytest.mark.django_db(transaction=True)
@@ -369,4 +372,92 @@ def test_a_move_inside_another_transaction_runs_once_it_commits():
     moved = models.User.objects.get(pk=user.pk).organization
     assert moved.external_id == "example.com"
     assert models.Contact.objects.get().organization_id == moved.pk
+    _cleanup()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_channel_write_for_a_user_who_moved_since_the_check_is_refused(monkeypatch):
+    """An organization channel may act for its members only.
+
+    A user who moves between the check of the channel and the lock is no
+    longer one: the write is refused, and nothing is written in the new
+    organization.
+    """
+    user = factories.UserFactory()
+    target = factories.OrganizationFactory()
+    contact = factories.ContactFactory(
+        owner=None,
+        organization=target,
+        scope=Scope.ORGANIZATION,
+        emails=[{"type": "work", "value": "sam@example.org"}],
+    )
+    channel = factories.ChannelFactory(
+        user=None,
+        organization=user.organization,
+        scope_level="organization",
+        settings={"scopes": ["interactions:write"]},
+    )
+    original = locks.user_write
+
+    @contextmanager
+    def move_then_lock(acting_user):
+        _move_user(models.User.objects.get(pk=acting_user.pk), target)
+        with original(acting_user):
+            yield
+
+    monkeypatch.setattr(locks, "user_write", move_then_lock)
+
+    response = APIClient().post(
+        INTERACTIONS,
+        {
+            "kind": "email_received",
+            "on_behalf_of": user.email,
+            "items": [{"email": "sam@example.org"}],
+        },
+        format="json",
+        HTTP_X_CHANNEL_ID=str(channel.pk),
+        HTTP_X_API_KEY=channel.raw_api_key,
+    )
+
+    assert response.status_code == 403
+    assert not models.Interaction.objects.filter(contact=contact).exists()
+    _cleanup()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_admin_delete_holds_the_organization_the_row_moved_to(monkeypatch):
+    """The admin reads the organizations again once it holds their locks."""
+    user = factories.UserFactory()
+    contact = factories.ContactFactory(owner=user)
+    target = factories.OrganizationFactory()
+    staff = factories.UserFactory(is_staff=True, is_superuser=True)
+    model_admin = admin.site._registry[models.Contact]  # pylint: disable=protected-access
+    original = model_admin._organizations  # pylint: disable=protected-access
+    held, reads = [], []
+
+    def move_after_the_first_read(request, object_id):
+        organizations = original(request, object_id)
+        if not reads:
+            _move_user(models.User.objects.get(pk=user.pk), target)
+        reads.append(organizations)
+        return organizations
+
+    def observe(sender, instance, **kwargs):  # pylint: disable=unused-argument
+        if instance.pk == contact.pk:
+            held.append(
+                (str(instance.organization_id), set(getattr(connection, locks._HELD)))  # pylint: disable=protected-access
+            )
+
+    monkeypatch.setattr(model_admin, "_organizations", move_after_the_first_read)
+    pre_delete.connect(observe, sender=models.Contact, weak=False)
+    try:
+        response = _web(staff).post(
+            f"/admin/core/contact/{contact.pk}/delete/", {"post": "yes"}
+        )
+    finally:
+        pre_delete.disconnect(observe, sender=models.Contact)
+
+    assert response.status_code == 302
+    assert held == [(str(target.pk), held[0][1])]
+    assert str(target.pk) in held[0][1]
     _cleanup()
