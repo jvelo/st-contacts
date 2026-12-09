@@ -16,7 +16,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.postgres.indexes import GinIndex
 from django.core import validators
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.db.models.functions import Extract, Lower, Power, Upper
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -231,6 +231,23 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
 def normalize_email(value):
     """Lowercase and strip an email address for indexing/matching."""
     return (value or "").strip().lower()
+
+
+def lock_addresses(kind, values):
+    """Lock the handle addresses *values* of *kind* until the transaction ends.
+
+    The transactions that create, bump or merge the handle of an address
+    take this lock, so they run one after the other: no score is lost or
+    counted twice. The lock is on the address, not on a row, so it also
+    covers a handle that does not exist yet. Sorted, so two transactions
+    cannot wait for each other.
+    """
+    with connection.cursor() as cursor:
+        for value in sorted(set(values)):
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                [f"handle:{kind}:{value}"],
+            )
 
 
 # Structured name parts, in display order (vCard N minus the prefix).
@@ -1483,7 +1500,7 @@ class Handle(BaseModel):
 
     def clean(self):
         """Normalize the value and refresh the search fields."""
-        self.value = _normalize_email(self.value)
+        self.value = normalize_email(self.value)
         self.search_text, self.sort_key = self.compute_search_fields()
 
     @classmethod
@@ -1495,6 +1512,11 @@ class Handle(BaseModel):
         contact's interaction (``Interaction.add``). Trashed contacts take
         nothing. Returns how many handles were merged.
         """
+        with transaction.atomic():
+            return cls._absorb(contacts)
+
+    @classmethod
+    def _absorb(cls, contacts):
         by_address = defaultdict(list)
         owners, organizations = set(), set()
         for contact in contacts:
@@ -1508,6 +1530,7 @@ class Handle(BaseModel):
                 organizations.add(contact.organization_id)
         if not by_address:
             return 0
+        lock_addresses(HandleKind.EMAIL, by_address)
         handles = (
             cls.objects.filter(
                 models.Q(user_id__in=owners)

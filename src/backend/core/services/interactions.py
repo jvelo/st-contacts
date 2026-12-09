@@ -117,7 +117,8 @@ def record(user, kind, items):
     docstring); without one, it is ignored too. A row named twice, by id
     or by address, counts once, on the row its overlay covers. Returns how
     many rows were bumped. Serializes with other reports and external
-    contact additions for this user.
+    contact additions for this user. The event holds the locks of its
+    addresses (``models.lock_addresses``) until it is recorded.
     """
     with user_transactions.serialize_for_user(user):
         return _record(user, kind, items)
@@ -125,6 +126,9 @@ def record(user, kind, items):
 
 def _record(user, kind, items):
     unique = {_item_key(item): item for item in items}
+    models.lock_addresses(
+        models.HandleKind.EMAIL, [key[1] for key in unique if key[0] == EMAIL]
+    )
     rows = _visible(user, [item for item in unique.values() if item["type"] != EMAIL])
     targets = {_target(row): row for row in rows}
     create = kind in settings.OTHER_CONTACTS_KINDS

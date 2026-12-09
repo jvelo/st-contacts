@@ -7,7 +7,9 @@ its address: its score moves to the contact.
 # pylint: disable=missing-function-docstring,redefined-outer-name,unused-argument
 
 import datetime
+import threading
 
+from django.db import connection, transaction
 from django.utils import timezone
 
 import pytest
@@ -15,7 +17,7 @@ from rest_framework.test import APIClient
 
 from core import factories, models
 from core.enums import Scope
-from core.services import handles
+from core.services import handles, interactions
 from core.tasks import import_contacts
 
 pytestmark = pytest.mark.django_db
@@ -273,3 +275,76 @@ def test_other_contacts_stay_out_of_the_address_book(client, user):
         "sam@example.org"
         not in client.get(f"{CONTACTS_URL}export-csv/").content.decode()
     )
+
+
+# Reports and merges at the same time
+
+
+def _report(user, address):
+    interactions.record(
+        user, "email_sent", [{"type": interactions.EMAIL, "value": address}]
+    )
+
+
+def _in_thread(target):
+    """Start ``target`` in a thread with its own database connection."""
+    done = threading.Event()
+
+    def run():
+        try:
+            target()
+        finally:
+            connection.close()
+            done.set()
+
+    threading.Thread(target=run).start()
+    return done
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_merge_waits_for_a_report_of_the_address():
+    user = factories.UserFactory()
+    _handle(user, "sam@example.org")
+
+    with transaction.atomic():
+        _report(user, "sam@example.org")
+        merged = _in_thread(lambda: _contact(user, "sam@example.org"))
+        assert not merged.wait(0.5)
+    assert merged.wait(10)
+
+    assert not models.Handle.objects.exists()
+    assert models.Interaction.objects.get().count == 2
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_report_waits_for_a_merge_and_goes_to_the_contact():
+    user = factories.UserFactory()
+    _handle(user, "sam@example.org")
+
+    with transaction.atomic():
+        sam = _contact(user, "sam@example.org")
+        reported = _in_thread(lambda: _report(user, "sam@example.org"))
+        assert not reported.wait(0.5)
+    assert reported.wait(10)
+
+    assert not models.Handle.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert (interaction.contact, interaction.count) == (sam, 2)
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+def test_the_uid_of_a_merged_handle_matches_nothing(user):
+    handle = _handle(user, "sam@example.org")
+    sam = _contact(user, "sam@example.org")
+
+    bumped = interactions.record(
+        user, "share", [{"type": interactions.UID, "id": handle.pk}]
+    )
+
+    assert bumped == 0
+    assert models.Interaction.objects.get().contact == sam

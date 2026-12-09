@@ -16,7 +16,7 @@ def find(user, address, *, name="", create=False):
     With *create*, a missing handle is created. Two calls at the same time
     create one handle. *name* fills the name of a handle that has none.
     """
-    address = (address or "").strip().lower()
+    address = models.normalize_email(address)
     name = (name or "").strip()[:255]
     handles = models.Handle.objects.filter(
         user=user, kind=models.HandleKind.EMAIL, value=address

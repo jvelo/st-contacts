@@ -218,7 +218,7 @@ class _Search:
         self.limit = limit
         self.results = []  # (kind, row), in order
         self.taken = {CONTACT: set(), GROUP: set(), HANDLE: set()}
-        self.own_email = (user.email or "").strip().lower()
+        self.own_email = models.normalize_email(user.email)
 
     @property
     def missing(self):
