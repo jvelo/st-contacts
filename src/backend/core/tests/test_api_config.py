@@ -33,6 +33,7 @@ pytestmark = pytest.mark.django_db
     FRONTEND_LAGAUFRE_WIDGET_API_URL="https://example.com/api/services",
     FRONTEND_MESSAGES_COMPOSE_URL="https://messages.example/compose?to={email}",
     TRASHBIN_CUTOFF_DAYS=30,
+    CONTACTS_VCF_MAX_FILE_SIZE=5 * 2**20,
     FEATURE_CARDDAV=False,
     SENTRY_DSN="https://sentry.test/123",
     THEME_CUSTOMIZATION_FILE_PATH="",
@@ -65,6 +66,7 @@ def test_api_config(is_authenticated):
         "FRONTEND_LAGAUFRE_WIDGET_API_URL": "https://example.com/api/services",
         "FRONTEND_MESSAGES_COMPOSE_URL": "https://messages.example/compose?to={email}",
         "TRASHBIN_CUTOFF_DAYS": 30,
+        "IMPORT_MAX_FILE_SIZE": 5 * 2**20,
         "FEATURE_CARDDAV": False,
         "LANGUAGES": [
             ["en-us", "English"],

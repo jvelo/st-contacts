@@ -2120,6 +2120,10 @@
                     "TRASHBIN_CUTOFF_DAYS": {
                         "type": "integer"
                     },
+                    "IMPORT_MAX_FILE_SIZE": {
+                        "type": "integer",
+                        "description": "Largest file that the import accepts, in bytes."
+                    },
                     "FEATURE_CARDDAV": {
                         "type": "boolean"
                     },
@@ -2156,6 +2160,7 @@
                     "FRONTEND_MORE_LINK",
                     "FRONTEND_TERMS_OF_SERVICE_URL",
                     "FRONTEND_THEME",
+                    "IMPORT_MAX_FILE_SIZE",
                     "LANGUAGES",
                     "LANGUAGE_CODE",
                     "TRASHBIN_CUTOFF_DAYS",

@@ -8,11 +8,13 @@ const ACCEPTED_FILES = ".vcf,.vcard,.csv,text/vcard,text/csv";
 
 interface FileDropZoneProps {
   file: File | null;
+  /** The largest accepted file, as text: "10 MB". */
+  maxSize: string;
   onChoose: (file: File | null) => void;
 }
 
 /** A zone that takes a dropped file. Its button opens the file picker. */
-export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
+export const FileDropZone = ({ file, maxSize, onChoose }: FileDropZoneProps) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -71,7 +73,9 @@ export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
           >
             {t("contacts.import.selectFile")}
           </Button>
-          <span className="import-modal__hint">{t("contacts.import.formats")}</span>
+          <span className="import-modal__hint">
+            {t("contacts.import.formats", { size: maxSize })}
+          </span>
         </>
       )}
     </div>

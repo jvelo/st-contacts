@@ -308,7 +308,7 @@
           "dropHere": "Drop a file here, or",
           "selectFile": "Choose a file…",
           "changeFile": "Change file",
-          "formats": "vCard (.vcf) or CSV",
+          "formats": "vCard (.vcf) or CSV, up to {{size}}",
           "where": "Where to import these contacts?",
           "intoPersonal": "My contacts",
           "intoOrganization": "My organization's address book",
@@ -388,7 +388,7 @@
             "empty_file": "The file is empty.",
             "not_text": "This file is not a text file. Save a spreadsheet as CSV before you import it.",
             "no_vcard": "This file contains no vCard.",
-            "file_too_large": "The file is too large."
+            "file_too_large": "The file is too large. The limit is {{size}}."
           },
           "noKnownColumn": "No column of this file is known, so nothing was imported. The first row must give the column names, for example first_name, last_name, email_1.",
           "addedPersonal_one": "{{count}} contact added to your contacts.",
@@ -780,7 +780,7 @@
           "dropHere": "Déposez un fichier ici, ou",
           "selectFile": "Choisir un fichier…",
           "changeFile": "Changer de fichier",
-          "formats": "vCard (.vcf) ou CSV",
+          "formats": "vCard (.vcf) ou CSV, {{size}} au maximum",
           "where": "Où importer ces contacts ?",
           "intoPersonal": "Mes contacts",
           "intoOrganization": "Le carnet d'adresses de mon organisation",
@@ -860,7 +860,7 @@
             "empty_file": "Le fichier est vide.",
             "not_text": "Ce fichier n'est pas un fichier texte. Enregistrez un tableur au format CSV avant de l'importer.",
             "no_vcard": "Ce fichier ne contient aucune fiche vCard.",
-            "file_too_large": "Le fichier est trop volumineux."
+            "file_too_large": "Le fichier est trop volumineux. La taille maximale est de {{size}}."
           },
           "noKnownColumn": "Aucune colonne de ce fichier n'est reconnue : rien n'a été importé. La première ligne doit donner le nom des colonnes, par exemple prénom, nom, email_1.",
           "addedPersonal_one": "{{count}} contact ajouté à vos contacts.",
@@ -1252,7 +1252,7 @@
           "dropHere": "Zet een bestand hier neer, of",
           "selectFile": "Kies een bestand…",
           "changeFile": "Ander bestand",
-          "formats": "vCard (.vcf) of CSV",
+          "formats": "vCard (.vcf) of CSV, maximaal {{size}}",
           "where": "Waar importeert u deze contacten?",
           "intoPersonal": "Mijn contacten",
           "intoOrganization": "Het adresboek van mijn organisatie",
@@ -1332,7 +1332,7 @@
             "empty_file": "Het bestand is leeg.",
             "not_text": "Dit bestand is geen tekstbestand. Sla een spreadsheet op als CSV voordat u het importeert.",
             "no_vcard": "Dit bestand bevat geen vCard.",
-            "file_too_large": "Het bestand is te groot."
+            "file_too_large": "Het bestand is te groot. De maximale grootte is {{size}}."
           },
           "noKnownColumn": "Geen enkele kolom van dit bestand wordt herkend, dus er is niets geïmporteerd. De eerste rij moet de kolomnamen geven, bijvoorbeeld first_name, last_name, email_1.",
           "addedPersonal_one": "{{count}} contact toegevoegd aan uw contacten.",

@@ -778,6 +778,9 @@ class ConfigSerializer(serializers.Serializer):  # pylint: disable=abstract-meth
     FRONTEND_LAGAUFRE_WIDGET_API_URL = serializers.CharField(allow_null=True)
     FRONTEND_MESSAGES_COMPOSE_URL = serializers.CharField(allow_blank=True)
     TRASHBIN_CUTOFF_DAYS = serializers.IntegerField()
+    IMPORT_MAX_FILE_SIZE = serializers.IntegerField(
+        help_text="Largest file that the import accepts, in bytes."
+    )
     FEATURE_CARDDAV = serializers.BooleanField()
     LANGUAGES = serializers.ListField(
         child=serializers.ListField(child=serializers.CharField())
