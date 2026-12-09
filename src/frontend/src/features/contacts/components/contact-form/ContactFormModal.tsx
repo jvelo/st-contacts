@@ -25,6 +25,7 @@ import {
   useCreateContact,
   useForkContact,
   useLabels,
+  usePromoteOtherContact,
   useUpdateContact,
 } from "../../hooks/useContactsQueries";
 import { composedNameOf, isOrganization } from "../../utils";
@@ -173,6 +174,13 @@ interface ContactFormModalProps {
    * to pre-fill the form.
    */
   forkSourceId?: string;
+  /**
+   * When set, the form moves this other contact into the address book on
+   * save. `prefill` carries its values.
+   */
+  promoteId?: string;
+  /** Values of a new contact. */
+  prefill?: Partial<Contact>;
   onSaved?: (contact: Contact) => void;
 }
 
@@ -181,6 +189,8 @@ export const ContactFormModal = ({
   contact,
   onClose,
   forkSourceId,
+  promoteId,
+  prefill,
   onSaved,
 }: ContactFormModalProps) => {
   const { t } = useTranslation();
@@ -188,10 +198,11 @@ export const ContactFormModal = ({
   const createContact = useCreateContact();
   const updateContact = useUpdateContact();
   const forkContact = useForkContact();
+  const promoteOtherContact = usePromoteOtherContact();
   const { labels } = useLabels();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const initial: Partial<Contact> = contact ?? {};
+  const initial: Partial<Contact> = contact ?? prefill ?? {};
   const [isOrg, setIsOrg] = useState(isOrganization(initial));
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
@@ -254,24 +265,28 @@ export const ContactFormModal = ({
     setPersonName(null);
     setIsOrg(false);
   };
-  const [company, setCompany] = useState(contact?.company ?? "");
-  const [department, setDepartment] = useState(contact?.department ?? "");
-  const [jobTitle, setJobTitle] = useState(contact?.job_title ?? "");
-  const [notes, setNotes] = useState(contact?.notes ?? "");
-  const [photo, setPhoto] = useState(contact?.photo ?? "");
-  const [labelIds, setLabelIds] = useState<string[]>(contact?.label_ids ?? []);
+  const [company, setCompany] = useState(initial.company ?? "");
+  const [department, setDepartment] = useState(initial.department ?? "");
+  const [jobTitle, setJobTitle] = useState(initial.job_title ?? "");
+  const [notes, setNotes] = useState(initial.notes ?? "");
+  const [photo, setPhoto] = useState(initial.photo ?? "");
+  const [labelIds, setLabelIds] = useState<string[]>(initial.label_ids ?? []);
   const [emails, setEmails] = useState<TypedValue[]>(
-    contact?.emails?.length ? contact.emails : [{ type: "work", value: "" }],
+    initial.emails?.length ? initial.emails : [{ type: "work", value: "" }],
   );
   const [phones, setPhones] = useState<TypedValue[]>(
-    contact?.phones?.length ? contact.phones : [{ type: "work", value: "" }],
+    initial.phones?.length ? initial.phones : [{ type: "work", value: "" }],
   );
-  const [addresses, setAddresses] = useState<TypedValue[]>(contact?.addresses ?? []);
-  const [urls, setUrls] = useState<TypedValue[]>(contact?.urls ?? []);
+  const [addresses, setAddresses] = useState<TypedValue[]>(initial.addresses ?? []);
+  const [urls, setUrls] = useState<TypedValue[]>(initial.urls ?? []);
   const [error, setError] = useState<string | null>(null);
 
   const isEdit = contact !== null;
-  const isPending = createContact.isPending || updateContact.isPending || forkContact.isPending;
+  const isPending =
+    createContact.isPending ||
+    updateContact.isPending ||
+    forkContact.isPending ||
+    promoteOtherContact.isPending;
   const { user } = useAuth();
   const [shareOnCreate, setShareOnCreate] = useState(false);
   // Editing a shared contact itself (administrators), or creating one.
@@ -296,7 +311,7 @@ export const ContactFormModal = ({
     const payload: ContactPayload = {
       // Shared contacts carry no per-user labels.
       ...(isOrgContact ? {} : { label_ids: labelIds }),
-      ...(isEdit || forkSourceId ? {} : { is_org_contact: isOrgContact }),
+      ...(isEdit || forkSourceId || promoteId ? {} : { is_org_contact: isOrgContact }),
       // The form sends the kind only on a change, so a stated kind stays.
       // A person has no stated kind, as in Apple Contacts.
       ...(isOrg === isOrganization(initial)
@@ -326,6 +341,8 @@ export const ContactFormModal = ({
         // Create the local overlay now (on save), then apply the edits.
         const overlay = await forkContact.mutateAsync({ id: forkSourceId });
         saved = await updateContact.mutateAsync({ id: overlay.data.id, data: payload });
+      } else if (promoteId) {
+        saved = await promoteOtherContact.mutateAsync({ id: promoteId, data: payload });
       } else if (isEdit) {
         saved = await updateContact.mutateAsync({ id: contact.id, data: payload });
       } else {
@@ -362,7 +379,7 @@ export const ContactFormModal = ({
     >
       <div className="contact-form">
         {error && <Alert type={VariantType.ERROR}>{error}</Alert>}
-        {!isEdit && !forkSourceId && user?.is_admin && (
+        {!isEdit && !forkSourceId && !promoteId && user?.is_admin && (
           <Checkbox
             label={t("contacts.form.shareWithOrg")}
             text={t("contacts.form.shareWithOrgHint")}

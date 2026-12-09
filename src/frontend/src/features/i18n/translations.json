@@ -81,6 +81,7 @@
           "contacts": "Contacts",
           "groups": "Groups",
           "favorites": "Favorites",
+          "otherContacts": "Other contacts",
           "trash": "Trash"
         },
         "sidebar": {
@@ -290,6 +291,14 @@
           "count_one": "{{count}} label",
           "count_other": "{{count}} labels",
           "empty": "No labels yet."
+        },
+        "otherContacts": {
+          "notice": "The addresses you write to in the other apps of La Suite. The suggestions show them. They are not in your address book.",
+          "empty": "You have no other contacts.",
+          "add": "Add to contacts",
+          "addNamed": "Add {{name}} to contacts",
+          "delete": "Delete",
+          "deleteNamed": "Delete {{name}}"
         },
         "trash": {
           "empty": "The trash is empty.",
@@ -553,6 +562,7 @@
           "contacts": "Contacts",
           "groups": "Groupes",
           "favorites": "Favoris",
+          "otherContacts": "Autres contacts",
           "trash": "Corbeille"
         },
         "sidebar": {
@@ -762,6 +772,14 @@
           "count_one": "{{count}} libellé",
           "count_other": "{{count}} libellés",
           "empty": "Aucun libellé pour l'instant."
+        },
+        "otherContacts": {
+          "notice": "Les adresses auxquelles vous écrivez dans les autres applications de La Suite. Les suggestions les montrent. Elles ne sont pas dans votre carnet d'adresses.",
+          "empty": "Vous n'avez pas d'autres contacts.",
+          "add": "Ajouter aux contacts",
+          "addNamed": "Ajouter {{name}} aux contacts",
+          "delete": "Supprimer",
+          "deleteNamed": "Supprimer {{name}}"
         },
         "trash": {
           "empty": "La corbeille est vide.",
@@ -1025,6 +1043,7 @@
           "contacts": "Contacten",
           "groups": "Groepen",
           "favorites": "Favorieten",
+          "otherContacts": "Andere contacten",
           "trash": "Prullenbak"
         },
         "sidebar": {
@@ -1234,6 +1253,14 @@
           "count_one": "{{count}} label",
           "count_other": "{{count}} labels",
           "empty": "Nog geen labels."
+        },
+        "otherContacts": {
+          "notice": "De adressen waarnaar u schrijft in de andere apps van La Suite. De suggesties tonen ze. Ze staan niet in uw adresboek.",
+          "empty": "U hebt geen andere contacten.",
+          "add": "Toevoegen aan contacten",
+          "addNamed": "{{name}} toevoegen aan contacten",
+          "delete": "Verwijderen",
+          "deleteNamed": "{{name}} verwijderen"
         },
         "trash": {
           "empty": "De prullenbak is leeg.",
