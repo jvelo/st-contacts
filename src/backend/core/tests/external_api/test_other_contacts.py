@@ -156,6 +156,65 @@ def test_the_search_ranks_collected_rows(api, user):
     assert [card_id(card) for card in results] == [str(row.pk)]
 
 
+def _ranked(api):
+    return [card_id(card) for card in api.get(SEARCH_URL).json()["results"]]
+
+
+def _scores():
+    return sorted(models.Interaction.objects.values_list("score", flat=True))
+
+
+def test_a_collected_row_ranks_after_a_contact_with_the_same_score(api, user):
+    """A collected row ranks after a contact with the same stored score."""
+    row = collect(user, "sam@example.org", "Abel Sam")
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=bob)
+    models.Interaction.record(user, contact=row)
+
+    assert _ranked(api) == [str(bob.pk), str(row.pk)]
+    assert _scores() == [1.0, 1.0]
+
+
+def test_a_collected_row_with_more_than_twice_the_score_ranks_first(api, user):
+    """A collected row with more than twice the score ranks first."""
+    row = collect(user, "sam@example.org")
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=row, weight=2.5)
+    models.Interaction.record(user, contact=bob)
+
+    assert _ranked(api) == [str(row.pk), str(bob.pk)]
+
+
+def test_a_promoted_row_ranks_with_its_full_score(api, user):
+    """Once promoted, the row ranks with its full score."""
+    row = collect(user, "sam@example.org", "Zed Sam")
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=row, weight=1.5)
+    models.Interaction.record(user, contact=bob)
+    assert _ranked(api) == [str(bob.pk), str(row.pk)]
+
+    models.Contact.all_objects.filter(pk=row.pk).update(collected=False)
+
+    assert _ranked(api) == [str(row.pk), str(bob.pk)]
+    assert _scores() == [1.0, 1.5]
+
+
+@pytest.mark.parametrize(
+    ("weight", "first"), [(1.0, "row"), (0.5, "bob"), (0.0, "bob")]
+)
+def test_the_rank_weight_follows_the_setting(api, user, settings, weight, first):
+    """OTHER_CONTACTS_RANK_WEIGHT sets how much a collected row's rank counts."""
+    settings.OTHER_CONTACTS_RANK_WEIGHT = weight
+    row = collect(user, "sam@example.org", "Abel Sam")
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+    models.Interaction.record(user, contact=row, weight=1.5)
+    models.Interaction.record(user, contact=bob)
+
+    ids = {"row": str(row.pk), "bob": str(bob.pk)}
+    assert _ranked(api)[0] == ids[first]
+    assert _scores() == [1.0, 1.5]
+
+
 def test_the_search_leaves_other_users_rows_out(api, user):
     """Another user's collected rows are not suggested."""
     collect(factories.UserFactory(organization=user.organization), "sam@example.org")

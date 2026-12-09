@@ -32,7 +32,8 @@ company is "Mairie de Brigny".
 
 from dataclasses import dataclass
 
-from django.db.models import Count, F, OuterRef, Q, Subquery, Value
+from django.conf import settings
+from django.db.models import Case, Count, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower
 
 from core import models
@@ -285,20 +286,33 @@ class _Search:
                 .order_by("-last_interaction_at")
                 .values(field)[:MAX_RANKED]
             )
-            rank = interactions.filter(**{field: target}).with_rank().values("rank")[:1]
+            picked_rank = (
+                interactions.filter(**{field: target}).with_rank().values("rank")[:1]
+            )
+            # No Interaction row for the target gives NULL, which would reach
+            # the sort below as None and fail on -None: count it as 0. Models
+            # keep Interaction rows on canonical rows, so this is a backstop.
+            rank = Coalesce(Subquery(picked_rank), Value(0.0))
+            if kind == CONTACT:
+                # Other contacts rank lower than contacts. The weight applies
+                # to the order only: the stored score stays whole.
+                rank *= Case(
+                    When(
+                        collected=True,
+                        then=Value(float(settings.OTHER_CONTACTS_RANK_WEIGHT)),
+                    ),
+                    default=Value(1.0),
+                )
             picked = Q(pk__in=recent)
             if overlays:
                 # The user's overlay of a picked row (picks are stored on
                 # the row it covers).
                 picked |= Q(overlay_of_id__in=recent)
             queryset = self._untaken(queryset.filter(match), kind)
-            # No Interaction row for the target gives NULL, which would reach
-            # the sort below as None and fail on -None: count it as 0. Models
-            # keep Interaction rows on canonical rows, so this is a backstop.
             return [
                 (row.rank, kind, row)
                 for row in queryset.filter(picked)
-                .annotate(rank=Coalesce(Subquery(rank), Value(0.0)))
+                .annotate(rank=rank)
                 .order_by(F("rank").desc(), "pk")[:size]
             ]
 
