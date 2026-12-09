@@ -53,6 +53,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:isOrg`); part of the contract, see [Cards](#cards-jscontact) |
 | `EXTERNAL_API` | all enabled | endpoints served, and the interaction kinds each app may report (see below) |
 | `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind |
+| `OTHER_CONTACTS_KINDS` | `share,email_sent,event_invite,mention` | interaction kinds that add an unknown address to the other contacts of the user, see [`POST /interactions/`](#post-interactions) |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
@@ -173,6 +174,7 @@ with nothing to say are left out.
 | photo (https only; inline photos are left out) | `media.m1.uri` |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
+| other contact (not in the address book) | `numerique.gouv.fr:isOther`: `true`; contacts do not have it |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
 
 - **Vendor properties** (RFC 9553, 1.8) carry what JSContact has no
@@ -199,7 +201,9 @@ characters. Addresses are also split into words, so "dubois" finds
 `claire.dubois@…`. A query made of digits looks up phone numbers.
 
 Contacts without an email are left out (apps invite by email), and so is
-the user's own card. Order:
+the user's own card. The **other contacts** of the user (see
+[`POST /interactions/`](#post-interactions)) come with the contacts, with
+`numerique.gouv.fr:isOther`. Order:
 
 1. what the user picked, by decayed rank (see [Ranking](#ranking));
 2. the user's favorites;
@@ -238,7 +242,7 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   "items": [
     {"uid": "urn:uuid:79aa…"},
     {"uid": "urn:uuid:02e2…"},
-    {"email": "bob.martin@example.org"}
+    {"email": "bob.martin@example.org", "name": "Bob Martin"}
   ]
 }
 ```
@@ -247,16 +251,23 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   [Interaction kinds](#interaction-kinds)). An app may only report the kinds
   `EXTERNAL_API` lists for it, else **403**: Drive can't report emails.
 - **Items by uid**: for an app whose user picked from `GET /search/`; send
-  the card's `uid` back as is. Contacts and groups alike: their ids are
-  random UUIDs, so a uid matches at most one of them.
+  the card's `uid` back as is. Contacts, groups and other contacts alike:
+  their ids are random UUIDs, so a uid matches at most one of them.
 - **Items by address** (`email`): for an app that only knows addresses
   (Messages, Calendars). Contacts finds the row behind it: a contact the user
   sees with that address, their own cards before the organization's, then a
-  group with that address (a shared mailbox). An address matching nothing
-  is ignored (**nothing is created**), and so is the user's own.
+  group with that address (a shared mailbox). The user's own address is
+  ignored.
+- **Other contacts**: an address that matches no contact and no group goes
+  to the **other contacts** of the user. They are private to the user and
+  are not in the address book, but the search suggests them. Only the kinds
+  in `OTHER_CONTACTS_KINDS` create one (not `email_received`: anyone can
+  send an email); the other kinds only add to an existing one. `name` names
+  a new other contact. When a contact that the user sees gets the address,
+  the other contact goes away and the contact gets its score.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
-item is exactly one `uid` or one `email`. Uids the user can't see are
+item is exactly one `uid` or one `email` (with an optional `name`). Uids the user can't see are
 ignored, so the answer never tells whether a row exists. A person named
 twice (by uid and by address) counts once; an interaction with
 an overlay counts for the row it covers; with a group, for the group, not
@@ -320,7 +331,8 @@ channel only acts for its organization's users. With a user token,
 ```
 
 - **`201`** with the card of a new personal contact of the user. `name` is
-  optional: without it the contact shows its address.
+  optional: without it the contact shows its address. The other contact with
+  this address, if any, goes away. The new contact gets its score.
 - **`200`** with the card of the contact the user already sees under that address,
   their own or the organization's: calling twice is harmless.
 - **`400`** for an invalid address or the user's own.
