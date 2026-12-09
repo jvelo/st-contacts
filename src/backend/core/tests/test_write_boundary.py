@@ -356,7 +356,62 @@ def test_a_user_write_after_a_move_of_the_user_is_refused():
     target = factories.OrganizationFactory()
     models.User.objects.filter(pk=user.pk).update(organization=target)
 
-    with pytest.raises(locks.OrganizationChanged), locks.user_write(user):
+    with pytest.raises(locks.UserChanged), locks.user_write(user):
+        pass
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_user_write_waiting_for_a_delete_of_the_user_is_refused():
+    user = factories.UserFactory()
+    entered, release = threading.Event(), threading.Event()
+
+    def delete_user():
+        with locks.organization_write(user.organization_id):
+            models.User.objects.filter(pk=user.pk).delete()
+            entered.set()
+            release.wait(WAIT)
+
+    def write():
+        with locks.user_write(user):
+            return True
+
+    deleter = Worker(delete_user)
+    assert entered.wait(WAIT)
+    writer = Worker(write)
+    assert writer.blocked()
+    release.set()
+    deleter.get()
+
+    with pytest.raises(locks.UserChanged):
+        writer.get()
+    _cleanup()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_every_spelling_of_an_organization_id_takes_the_same_lock():
+    organization = factories.OrganizationFactory()
+    entered, release = threading.Event(), threading.Event()
+    holder = Worker(lambda: _hold(organization.pk, entered, release))
+    assert entered.wait(WAIT)
+
+    spellings = [
+        str(organization.pk),
+        organization.pk.hex,
+        str(organization.pk).upper(),
+    ]
+    waiters = [
+        Worker(lambda spelling=spelling: _enter(spelling)) for spelling in spellings
+    ]
+
+    assert all(waiter.blocked() for waiter in waiters)
+    release.set()
+    holder.get()
+    assert all(waiter.get() for waiter in waiters)
+    _cleanup()
+
+
+def test_an_id_that_is_not_a_uuid_is_refused():
+    with pytest.raises(ValueError), locks.organization_write("not-an-id"):
         pass
 
 

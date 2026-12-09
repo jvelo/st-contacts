@@ -33,6 +33,7 @@ changes (``carddav.signals.record_contacts``).
 """
 
 import time
+import uuid
 from contextlib import contextmanager
 from logging import getLogger
 
@@ -62,7 +63,7 @@ def organization_write(*organization_ids):
     raises ``RuntimeError``, because a lock taken in the middle of a
     transaction breaks the lock order.
     """
-    ids = sorted({str(pk) for pk in organization_ids if pk is not None})
+    ids = sorted(organization_keys(organization_ids))
     held = getattr(connection, _HELD, None)
     if held is not None:
         if missing := set(ids) - held:
@@ -81,8 +82,18 @@ def organization_write(*organization_ids):
             setattr(connection, _HELD, None)
 
 
-class OrganizationChanged(PermissionDenied):
-    """The user moved to another organization after the request was authorized."""
+def organization_keys(organization_ids):
+    """The canonical text of each organization id, as a set; None is left out.
+
+    A UUID, its text with hyphens and its hexadecimal text name the same
+    organization and get the same lock. An id that is not a UUID raises
+    ``ValueError``.
+    """
+    return {str(uuid.UUID(str(pk))) for pk in organization_ids if pk is not None}
+
+
+class UserChanged(PermissionDenied):
+    """The user moved or was deleted after the request was authorized."""
 
 
 @contextmanager
@@ -92,18 +103,19 @@ def user_write(user):
     A login can move the user to another organization
     (``core.authentication.backends``) after the request was authorized
     with *user* as it was loaded. Once the lock is held, the user's
-    organization is read again: if it changed, the write is refused with
-    ``OrganizationChanged``, a 403. A new request authorizes it again.
+    organization is read again: if it changed, or if the user was deleted,
+    the write is refused with ``UserChanged``, a 403. A new request
+    authorizes it again.
     """
     with organization_write(user.organization_id):
         current = (
             get_user_model()
             .objects.filter(pk=user.pk)
             .values_list("organization_id", flat=True)
-            .get()
+            .first()
         )
-        if current != user.organization_id:
-            raise OrganizationChanged("The user moved to another organization.")
+        if current is None or current != user.organization_id:
+            raise UserChanged("The user moved or was deleted.")
         yield
 
 

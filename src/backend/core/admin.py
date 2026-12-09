@@ -24,7 +24,9 @@ class DeleteBoundaryAdmin(admin.ModelAdmin):
     organization_lookup = "organization_id"
 
     def _organizations_of(self, queryset):
-        return set(queryset.values_list(self.organization_lookup, flat=True))
+        return locks.organization_keys(
+            queryset.values_list(self.organization_lookup, flat=True)
+        )
 
     def _organizations(self, request, object_id):
         ids = set()
@@ -33,7 +35,7 @@ class DeleteBoundaryAdmin(admin.ModelAdmin):
                 ids |= self._organizations_of(self.model.objects.filter(pk=object_id))
             except ValidationError:
                 pass
-        return ids | self._posted_organizations(request)
+        return locks.organization_keys(ids | self._posted_organizations(request))
 
     def _posted_organizations(self, request):  # pylint: disable=unused-argument
         """The organization the form moves the row to."""
@@ -47,10 +49,10 @@ class DeleteBoundaryAdmin(admin.ModelAdmin):
         while the write waited, the boundary starts again with the new
         organizations too.
         """
-        held = {str(pk) for pk in organizations()}
+        held = organizations()
         while True:
             with locks.organization_write(*held):
-                current = {str(pk) for pk in organizations()}
+                current = organizations()
                 if current <= held:
                     return write()
             held |= current
@@ -83,8 +85,11 @@ class WriteBoundaryAdmin(DeleteBoundaryAdmin):
 
     def _posted_organizations(self, request):
         """The organization the form moves the row to."""
-        posted = request.POST.get("organization")
-        return {posted} if posted else set()
+        try:
+            return locks.organization_keys([request.POST.get("organization")])
+        except ValueError:
+            # Not an organization id: the form refuses it.
+            return set()
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         """Add or change a row in the write boundary."""
