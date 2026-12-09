@@ -29,12 +29,15 @@ def test_an_address_counts_for_the_contact_behind_it(messages_api, user):
     assert models.Interaction.objects.get(user=user).contact_id == bob.pk
 
 
-def test_an_unknown_address_is_ignored(messages_api):
-    """An unknown address is ignored: nothing is created."""
-    assert _send(messages_api, _email("stranger@example.org")).status_code == 204
+def test_an_unknown_address_received_from_is_ignored(messages_api):
+    """An unknown address of an email received is ignored: nothing is created."""
+    response = _send(
+        messages_api, _email("stranger@example.org"), kind="email_received"
+    )
+    assert response.status_code == 204
 
     assert not models.Interaction.objects.exists()
-    assert not models.Contact.objects.exists()
+    assert not models.Contact.all_objects.exists()
 
 
 def test_the_users_own_address_is_ignored(messages_api, user):

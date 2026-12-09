@@ -138,6 +138,7 @@ CONTACT_FIELDS = (
     "job_title",
     "photo",
     "sort_key",
+    "collected",
 )
 GROUP_FIELDS = ("id", "organization_id", "owner_id", "scope", "source", "name", "email")
 
@@ -149,9 +150,10 @@ def contact_books(user):
     on its own: an OR of both books can't be read in order from one index.
     The books show the cards the user sees (``ContactQuerySet.effective``).
     Contacts without any email are left out (consumers invite by email).
+    The personal book holds the user's collected rows ("Other contacts").
     """
     personal = (
-        models.Contact.objects.personal_book(user)
+        models.Contact.all_objects.personal_book(user)
         .filter(_has_email(personal=True))
         .select_related("overlay_of")
         .only(*CONTACT_FIELDS, *(f"overlay_of__{field}" for field in CONTACT_FIELDS))

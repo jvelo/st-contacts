@@ -67,6 +67,7 @@ def test_members_without_email_are_kept(api, user):
             "name": {"full": "No mail"},
             "numerique.gouv.fr:isOrg": False,
             "numerique.gouv.fr:source": "",
+            "numerique.gouv.fr:isOther": False,
         }
     ]
 

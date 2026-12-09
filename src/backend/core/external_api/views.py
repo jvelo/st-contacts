@@ -175,8 +175,10 @@ class AddContactView(ExternalAPIView):
 
         ``201`` with the new contact, or ``200`` with the contact the user
         already sees under that address (their own or the organization's):
-        calling twice is harmless. A new contact gets a one-time boost in
-        the ranking (the ``added_as_contact`` kind).
+        calling twice is harmless. An address in the user's other contacts
+        moves into their address book, under the same uid (``201``). A new
+        contact gets a one-time boost in the ranking (the
+        ``added_as_contact`` kind).
         """
         body = serializers.AddContactSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -186,18 +188,22 @@ class AddContactView(ExternalAPIView):
             raise exceptions.ValidationError({"email": "This is your own address."})
 
         with user_transactions.serialize_for_user(user):
-            existing = address_book.find(user, email)
-            if existing is not None:
-                return response.Response(jscontact.contact_card(existing))
-            contact = models.Contact(
-                owner=user,
-                organization_id=user.organization_id,
-                scope=Scope.PERSONAL,
-                full_name=body.validated_data["name"].strip(),
-                emails=[{"type": "", "value": email}],
-                created_by=user,
-                updated_by=user,
-            )
+            name = body.validated_data["name"].strip()
+            contact = address_book.find(user, email)
+            if contact is not None and not contact.collected:
+                return response.Response(jscontact.contact_card(contact))
+            if contact is None:
+                contact = models.Contact(
+                    owner=user,
+                    organization_id=user.organization_id,
+                    scope=Scope.PERSONAL,
+                    full_name=name,
+                    emails=[{"type": "", "value": email}],
+                    created_by=user,
+                )
+            contact.collected = False
+            contact.full_name = name or contact.full_name
+            contact.updated_by = user
             contact.save()
             if "added_as_contact" in settings.INTERACTION_KINDS:
                 models.Interaction.record(
