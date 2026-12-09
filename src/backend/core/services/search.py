@@ -147,22 +147,17 @@ def contact_books(user):
 
     Kept apart so each walks the ``(organization, owner, sort_key)`` index
     on its own: an OR of both books can't be read in order from one index.
-    Trash is left out, an overlaid row gives way to the user's overlay, and
-    contacts without any email are left out (consumers invite by email).
+    The books show the cards the user sees (``ContactQuerySet.effective``).
+    Contacts without any email are left out (consumers invite by email).
     """
-    rows = models.Contact.objects.filter(
-        organization_id=user.organization_id, deleted_at__isnull=True
-    )
     personal = (
-        rows.filter(scope=Scope.PERSONAL, owner=user)
-        .exclude(overlays__owner=user)
+        models.Contact.objects.personal_book(user)
         .filter(_has_email(personal=True))
         .select_related("overlay_of")
         .only(*CONTACT_FIELDS, *(f"overlay_of__{field}" for field in CONTACT_FIELDS))
     )
     organization = (
-        rows.filter(scope=Scope.ORGANIZATION, owner__isnull=True)
-        .exclude(overlays__owner=user)
+        models.Contact.objects.organization_book(user)
         .filter(_has_email(personal=False))
         .only(*CONTACT_FIELDS)
     )

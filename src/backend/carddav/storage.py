@@ -106,12 +106,7 @@ def visible_contacts(user):
     the same organization, with a row the user has overlaid hidden in
     favour of the overlay so the client sees one merged card, not two.
     """
-    return (
-        Contact.objects.visible_to(user)
-        .filter(deleted_at__isnull=True)
-        .exclude(overlays__owner=user)
-        .select_related("overlay_of")
-    )
+    return Contact.objects.visible_to(user).effective(user).select_related("overlay_of")
 
 
 def _book_filter(user, book):
