@@ -350,3 +350,92 @@ def test_the_uid_of_a_merged_handle_matches_nothing(user):
 
     assert bumped == 0
     assert models.Interaction.objects.get().contact == sam
+
+
+def _in_thread_with_result(target):
+    """Like ``_in_thread``, and keep what ``target`` returns or raises."""
+    outcome = {}
+
+    def run():
+        try:
+            outcome["result"] = target()
+        except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+            outcome["error"] = error
+
+    return _in_thread(run), outcome
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_events_bump_their_rows_in_the_same_order():
+    user = factories.UserFactory()
+    low, high = sorted(
+        (_contact(user, "a@example.org"), _contact(user, "b@example.org")),
+        key=lambda contact: str(contact.pk),
+    )
+
+    def share(*contacts):
+        return interactions.record(
+            user, "share", [{"type": interactions.UID, "id": c.pk} for c in contacts]
+        )
+
+    with transaction.atomic():
+        share(low)
+        done, outcome = _in_thread_with_result(lambda: share(high, low))
+        assert not done.wait(0.5)
+        share(high)
+    assert done.wait(10)
+
+    assert outcome == {"result": 2}
+    assert [i.count for i in models.Interaction.objects.all()] == [2, 2]
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_report_by_uid_waits_for_a_merge_and_matches_nothing():
+    user = factories.UserFactory()
+    handle = _handle(user, "sam@example.org")
+
+    with transaction.atomic():
+        sam = _contact(user, "sam@example.org")
+        done, outcome = _in_thread_with_result(
+            lambda: interactions.record(
+                user, "share", [{"type": interactions.UID, "id": handle.pk}]
+            )
+        )
+        assert not done.wait(0.5)
+    assert done.wait(10)
+
+    assert outcome == {"result": 0}
+    interaction = models.Interaction.objects.get()
+    assert (interaction.contact, interaction.count) == (sam, 1)
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_report_waits_for_a_delete_of_the_address():
+    user = factories.UserFactory()
+    handle = _handle(user, "sam@example.org")
+    client = APIClient()
+    client.force_login(user)
+
+    with transaction.atomic():
+        assert client.delete(f"{URL}{handle.pk}/").status_code == 204
+        done, outcome = _in_thread_with_result(
+            lambda: interactions.record(
+                user,
+                "email_received",
+                [{"type": interactions.EMAIL, "value": "sam@example.org"}],
+            )
+        )
+        assert not done.wait(0.5)
+    assert done.wait(10)
+
+    assert outcome == {"result": 0}
+    assert not models.CollectedHandle.objects.exists()
+    assert not models.Interaction.objects.exists()
+
+    models.User.objects.all().delete()

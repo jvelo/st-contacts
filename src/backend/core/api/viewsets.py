@@ -716,6 +716,11 @@ class HandleViewSet(
             queryset = queryset.filter(query.anywhere())
         return queryset.order_by(F("rank").desc(), "sort_key", "pk")
 
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            models.lock_addresses(instance.kind, [instance.value])
+            instance.delete()
+
 
 class ContactLabelViewSet(viewsets.ModelViewSet):
     """CRUD for the user's labels (libellés).

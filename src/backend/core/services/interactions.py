@@ -118,18 +118,33 @@ def record(user, kind, items):
     or by address, counts once, on the row its overlay covers. Returns how
     many rows were bumped. Serializes with other reports and external
     contact additions for this user. The event holds the locks of its
-    addresses (``models.lock_addresses``) until it is recorded.
+    addresses and of the handles it names by uid (``models.lock_addresses``)
+    until it is recorded. It bumps its rows in a fixed order, so two events
+    cannot wait for each other.
     """
     with user_transactions.serialize_for_user(user):
         return _record(user, kind, items)
 
 
+def _handle_addresses(user, items):
+    """The addresses of the handles of *user* that *items* name by uid."""
+    return models.CollectedHandle.objects.filter(
+        user=user, kind=models.HandleKind.EMAIL, pk__in={item["id"] for item in items}
+    ).values_list("value", flat=True)
+
+
 def _record(user, kind, items):
     unique = {_item_key(item): item for item in items}
+    by_uid = [item for item in unique.values() if item["type"] != EMAIL]
     models.lock_addresses(
-        models.HandleKind.EMAIL, [key[1] for key in unique if key[0] == EMAIL]
+        models.HandleKind.EMAIL,
+        [
+            *(key[1] for key in unique if key[0] == EMAIL),
+            *_handle_addresses(user, by_uid),
+        ],
     )
-    rows = _visible(user, [item for item in unique.values() if item["type"] != EMAIL])
+    # Loaded after the locks: a handle merged in the meantime is gone.
+    rows = _visible(user, by_uid)
     targets = {_target(row): row for row in rows}
     create = kind in settings.OTHER_CONTACTS_KINDS
     people = len(unique)
@@ -151,6 +166,8 @@ def _record(user, kind, items):
     # One timestamp for the whole event: the people in it get the same
     # rank, so the name orders them, not microseconds apart.
     now = timezone.now()
-    for (target_type, _pk), row in targets.items():
+    for (target_type, _pk), row in sorted(
+        targets.items(), key=lambda entry: (entry[0][0], str(entry[0][1]))
+    ):
         models.Interaction.record(user, **{target_type: row}, weight=amount, now=now)
     return len(targets)
