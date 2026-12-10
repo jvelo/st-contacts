@@ -132,14 +132,14 @@ def contact_card(contact):
 def correspondent_card(correspondent):
     """*correspondent* as a JSContact card of an individual.
 
-    ``isOther`` tells it apart from a contact.
+    ``isCollected`` tells it apart from a contact.
     """
     card = _card(correspondent.pk, INDIVIDUAL)
     card["name"] = {"full": correspondent.display_name}
     card["emails"] = {"e1": {"address": correspondent.value, "pref": 1}}
     card[vendor("isOrg")] = False
     card[vendor("source")] = ""
-    card[vendor("isOther")] = True
+    card[vendor("isCollected")] = True
     return card
 
 

@@ -190,7 +190,7 @@ def test_a_uid_of_another_users_correspondent_is_ignored(api, user):
 
 
 def test_the_search_returns_an_other_contact_with_the_flag(api, user):
-    """The search returns a correspondent, flagged isOther."""
+    """The search returns a correspondent, flagged isCollected."""
     correspondent = _correspondent(
         user, "sam.stranger@example.org", name="Sam Stranger"
     )
@@ -206,17 +206,17 @@ def test_the_search_returns_an_other_contact_with_the_flag(api, user):
         "emails": {"e1": {"address": "sam.stranger@example.org", "pref": 1}},
         "numerique.gouv.fr:isOrg": False,
         "numerique.gouv.fr:source": "",
-        "numerique.gouv.fr:isOther": True,
+        "numerique.gouv.fr:isCollected": True,
     }
 
 
 def test_contact_cards_have_no_other_flag(api, user):
-    """A contact's card carries no isOther flag."""
+    """A contact's card carries no isCollected flag."""
     contact(user, full_name="Bob", emails=("bob@example.org",))
 
     (card,) = _results(api.get(SEARCH, {"q": "bob"}))
 
-    assert "numerique.gouv.fr:isOther" not in card
+    assert "numerique.gouv.fr:isCollected" not in card
 
 
 def test_correspondents_rank_with_the_contacts(api, user):
@@ -335,11 +335,11 @@ def test_a_search_uid_round_trips(api, user):
 
 
 def test_the_schema_documents_the_flag():
-    """The card schema documents the isOther flag."""
+    """The card schema documents the isCollected flag."""
     schema = APIClient().get("/external_api/v1.0/swagger.json").json()
 
     contact_card = schema["components"]["schemas"]["ContactCard"]["properties"]
-    assert "numerique.gouv.fr:isOther" in contact_card
+    assert "numerique.gouv.fr:isCollected" in contact_card
     item = schema["components"]["schemas"]["InteractionItemRequest"]["properties"]
     assert "name" in item
 

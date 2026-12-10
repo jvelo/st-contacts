@@ -155,10 +155,11 @@ class ContactCardSerializer(_CardSerializer):
             "isOrg": serializers.BooleanField(
                 help_text="In the organization's address book, not the user's own."
             ),
-            "isOther": serializers.BooleanField(
+            "isCollected": serializers.BooleanField(
                 required=False,
-                help_text="Only on a correspondent, as true: an address the "
-                "user interacted with, not in their address book.",
+                help_text="Only as true: an address collected from the user's "
+                "interactions, not in their address book. Report it by address, "
+                "not by uid.",
             ),
             "source": serializers.CharField(
                 allow_blank=True,

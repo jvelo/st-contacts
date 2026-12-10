@@ -174,7 +174,7 @@ with nothing to say are left out.
 | photo (https only; inline photos are left out) | `media.m1.uri` |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
-| correspondent (not in the address book) | `numerique.gouv.fr:isOther`: `true`; contacts do not have it |
+| collected from the interactions (not in the address book) | `numerique.gouv.fr:isCollected`: `true`; contacts and groups do not have it |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
 
 - **Vendor properties** (RFC 9553, 1.8) carry what JSContact has no
@@ -204,7 +204,7 @@ Contacts without an email are left out (apps invite by email), and so is
 the user's own card. The **correspondents** of the user ("other contacts"
 in the web app, see
 [`POST /interactions/`](#post-interactions)) come with the contacts, with
-`numerique.gouv.fr:isOther`. Order:
+`numerique.gouv.fr:isCollected`. Order:
 
 1. what the user picked, by decayed rank (see [Ranking](#ranking));
 2. the user's favorites;
@@ -256,7 +256,7 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   their ids are random UUIDs, so a uid matches at most one of them.
   The uid of a correspondent identifies the suggestion as it is now, not
   a person. When the address becomes a contact, that uid matches nothing.
-  So for a card with `numerique.gouv.fr:isOther`, send its address
+  So for a card with `numerique.gouv.fr:isCollected`, send its address
   (`email`, and `name`) instead. An app never needs to keep that uid.
 - **Items by address** (`email`): for an app that only knows addresses
   (Messages, Calendars). Contacts finds the row behind it: a contact the user
