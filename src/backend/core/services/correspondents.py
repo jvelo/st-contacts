@@ -26,6 +26,9 @@ lock. A merge reads the current state, and the card can change right after
 it.
 """
 
+import uuid
+from collections.abc import Callable, Iterable
+
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 
@@ -47,7 +50,9 @@ RESOLUTION_FIELDS = frozenset(
 )
 
 
-def find(user, address, *, name="", create=False):
+def find(
+    user: models.User, address: str, *, name: str = "", create: bool = False
+) -> models.Correspondent | None:
     """The correspondent of *user* for the email *address*, or None.
 
     With *create*, a missing correspondent is created. Two calls at the same
@@ -82,7 +87,9 @@ def find(user, address, *, name="", create=False):
     return correspondent
 
 
-def merge_correspondent_into_contact(correspondent, contact):
+def merge_correspondent_into_contact(
+    correspondent: models.Correspondent, contact: models.Contact
+) -> None:
     """Move the history of *correspondent* to *contact*, then delete it.
 
     The score and the count join those of the contact (``Interaction.add``;
@@ -100,7 +107,7 @@ def merge_correspondent_into_contact(correspondent, contact):
     correspondent.delete()
 
 
-def merge_address(user, address, contact):
+def merge_address(user: models.User, address: str, contact: models.Contact) -> None:
     """Merge the correspondent of *user* for *address* into *contact*, if any.
 
     Call it under the lock of *user*.
@@ -112,7 +119,7 @@ def merge_address(user, address, contact):
     merge_correspondent_into_contact(correspondent, contact)
 
 
-def reconcile(user, addresses=None):
+def reconcile(user: models.User, addresses: Iterable[str] | None = None) -> int:
     """Merge each correspondent of *user* whose address resolves to a card.
 
     Only the correspondents of *addresses*, when given. Each correspondent
@@ -141,7 +148,9 @@ def reconcile(user, addresses=None):
         return merged
 
 
-def reconcile_contact(contact_id, user_id=None):
+def reconcile_contact(
+    contact_id: uuid.UUID | str, user_id: uuid.UUID | str | None = None
+) -> int:
     """Reconcile the correspondents that *contact_id* can make redundant.
 
     The contact selects the candidates only: its addresses, and the users
@@ -183,7 +192,12 @@ def reconcile_contact(contact_id, user_id=None):
     return merged
 
 
-def promote(user, correspondent_id, address, create):
+def promote(
+    user: models.User,
+    correspondent_id: uuid.UUID,
+    address: str,
+    create: Callable[[], models.Contact],
+) -> tuple[models.Contact, bool]:
     """Make sure *user* has a contact for a correspondent, with its score.
 
     *correspondent_id* names the correspondent. *address* is its address as
