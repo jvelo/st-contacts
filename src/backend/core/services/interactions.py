@@ -17,7 +17,7 @@ from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
 from core import models
-from core.services import activity, address_book
+from core.services import address_book, user_transactions
 
 CONTACT = "contact"
 GROUP = "group"
@@ -109,7 +109,7 @@ def record(user, kind, items):
     row its overlay covers. Returns how many rows were bumped. Serializes with
     other reports and external contact additions for this user.
     """
-    with activity.serialize_for_user(user):
+    with user_transactions.serialize_for_user(user):
         return _record(user, kind, items)
 
 

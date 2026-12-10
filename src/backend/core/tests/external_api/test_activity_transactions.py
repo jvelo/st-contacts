@@ -12,7 +12,7 @@ from django.db import connection
 import pytest
 
 from core import factories, models
-from core.services import activity, interactions
+from core.services import interactions, user_transactions
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -58,7 +58,7 @@ def test_a_report_waits_for_the_same_users_activity_transaction(user):
         for address in ("a@example.org", "b@example.org")
     ]
     with ThreadPoolExecutor(max_workers=1) as pool:
-        with activity.serialize_for_user(user):
+        with user_transactions.serialize_for_user(user):
             assert _report(user, "a@example.org", "b@example.org") == 2
             future = pool.submit(
                 _connected, lambda: _report(user, "b@example.org", "a@example.org")
@@ -77,14 +77,14 @@ def test_other_users_and_foreign_key_inserts_do_not_wait(user):
     colleague = factories.UserFactory(organization=user.organization)
 
     def other_user():
-        with activity.serialize_for_user(colleague):
+        with user_transactions.serialize_for_user(colleague):
             return True
 
     def ordinary_contact_write():
         return factories.ContactFactory(owner=user).pk
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        with activity.serialize_for_user(user):
+        with user_transactions.serialize_for_user(user):
             other = pool.submit(_connected, other_user)
             contact = pool.submit(_connected, ordinary_contact_write)
             assert other.result(timeout=10)
@@ -119,5 +119,5 @@ def test_a_stale_user_is_refused_before_activity_is_written(user, change):
         rows.delete()
     else:
         rows.update(is_active=False)
-    with pytest.raises(PermissionDenied), activity.serialize_for_user(user):
+    with pytest.raises(PermissionDenied), user_transactions.serialize_for_user(user):
         pytest.fail("a stale user must be authorized again")
