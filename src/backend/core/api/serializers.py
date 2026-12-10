@@ -824,4 +824,4 @@ class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable
             "under that address."
         ),
     )
-    contact = _DeferredContactField(help_text="The new contact (personal).")
+    contact = _DeferredContactField(help_text="The new contact.")

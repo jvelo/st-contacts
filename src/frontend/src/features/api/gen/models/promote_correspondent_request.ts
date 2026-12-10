@@ -6,10 +6,10 @@
 import type { ContactRequest } from "./contact_request";
 
 /**
- * The body of a promotion of a correspondent (documentation only).
+ * The body of a promotion of a correspondent.
  *
- * The view checks ``contact`` with ``ContactSerializer`` and the user's
- * context, so its labels are the user's.
+ * It checks ``email`` and that ``contact`` is an object. The fields of
+ * ``contact`` are checked only when the promotion creates a contact.
  */
 export interface PromoteCorrespondentRequest {
   /**
@@ -18,6 +18,6 @@ export interface PromoteCorrespondentRequest {
    * @maxLength 254
    */
   email: string;
-  /** The new contact (personal). */
+  /** The new contact. */
   contact: ContactRequest;
 }

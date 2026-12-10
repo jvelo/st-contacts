@@ -734,7 +734,8 @@ class CorrespondentViewSet(
     def promote(self, request, pk=None):
         """Add this correspondent to the user's contacts, with its score.
 
-        ``201`` with the new contact, made from ``contact``. When the user
+        ``201`` with the new contact, made from ``contact``. Only an
+        administrator can make it an organization contact. When the user
         already sees a contact under the address, its score goes to that
         contact instead, and ``200`` returns it. So does a retry, also after
         the correspondent went away: ``email`` finds the contact then.
@@ -748,11 +749,19 @@ class CorrespondentViewSet(
         body.is_valid(raise_exception=True)
         address = body.validated_data["email"]
         context = {**self.get_serializer_context(), "acting_user": request.user}
-        contact_data = {**body.validated_data["contact"], "is_org_contact": False}
-        serializer = serializers.ContactSerializer(data=contact_data, context=context)
+        serializer = serializers.ContactSerializer(
+            data=body.validated_data["contact"], context=context
+        )
 
         def create():
             serializer.is_valid(raise_exception=True)
+            if serializer.validated_data.get("is_org_contact") and not user_is_admin(
+                request.user
+            ):
+                self.permission_denied(
+                    request,
+                    message="Only an administrator can create an organization contact.",
+                )
             return serializer.save()
 
         try:

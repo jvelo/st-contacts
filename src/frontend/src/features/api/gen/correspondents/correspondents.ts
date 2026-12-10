@@ -321,7 +321,8 @@ export const getCorrespondentsPromoteCreateUrl = (id: string) => {
 /**
  * Add this correspondent to the user's contacts, with its score.
  *
- * ``201`` with the new contact, made from ``contact``. When the user
+ * ``201`` with the new contact, made from ``contact``. Only an
+ * administrator can make it an organization contact. When the user
  * already sees a contact under the address, its score goes to that
  * contact instead, and ``200`` returns it. So does a retry, also after
  * the correspondent went away: ``email`` finds the contact then.

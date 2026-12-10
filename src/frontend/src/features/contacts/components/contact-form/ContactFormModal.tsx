@@ -183,7 +183,7 @@ interface ContactFormModalProps {
    * The correspondent that the new contact replaces. `email` is its
    * original address. It stays the same when the user edits the emails of
    * the form. The server returns the contact the user already has under
-   * that address, or creates a personal contact. The contact gets the score.
+   * that address, or creates the contact. The contact gets the score.
    */
   promote?: { id: string; email: string };
   onSaved?: (contact: Contact) => void;
@@ -388,7 +388,7 @@ export const ContactFormModal = ({
     >
       <div className="contact-form">
         {error && <Alert type={VariantType.ERROR}>{error}</Alert>}
-        {!isEdit && !forkSourceId && !promote && user?.is_admin && (
+        {!isEdit && !forkSourceId && user?.is_admin && (
           <Checkbox
             label={t("contacts.form.shareWithOrg")}
             text={t("contacts.form.shareWithOrgHint")}

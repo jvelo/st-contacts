@@ -20,6 +20,7 @@ from rest_framework.test import APIClient
 
 from core import factories, models
 from core.authentication.backends import resolve_organization
+from core.entitlements.backends.local import LocalEntitlementsBackend
 from core.enums import Scope
 from core.services import correspondents, interactions
 from core.tasks import import_contacts, reconcile_correspondents_task
@@ -460,13 +461,52 @@ def test_promote_creates_the_contact_with_the_score(client, user):
     assert (interaction.contact, interaction.score) == (sam, pytest.approx(3.0))
 
 
+@pytest.fixture
+def admin(monkeypatch, user):
+    """Make *user* an administrator of their organization."""
+
+    def entitlements(self, user_sub, user_email, user_info=None, force_refresh=False):  # pylint: disable=unused-argument
+        return {"can_access": True, "is_admin": user_sub == user.sub}
+
+    monkeypatch.setattr(LocalEntitlementsBackend, "get_user_entitlements", entitlements)
+    return user
+
+
 def test_promote_makes_a_personal_contact(client, user):
+    correspondent = _correspondent(user, "sam@example.org")
+
+    response = _promote(client, correspondent)
+
+    assert response.status_code == 201
+    assert models.Contact.objects.get().owner == user
+
+
+def test_only_an_admin_can_promote_to_the_organization(client, user):
     correspondent = _correspondent(user, "sam@example.org")
 
     response = _promote(client, correspondent, is_org_contact=True)
 
-    assert response.status_code == 201
-    assert models.Contact.objects.get().owner == user
+    assert response.status_code == 403
+    assert not models.Contact.objects.exists()
+    assert models.Correspondent.objects.exists()
+
+
+def test_an_admin_promotes_to_the_organization(client, admin, committed):
+    """Every member who collected the address gets the shared contact."""
+    colleague = factories.UserFactory(organization=admin.organization)
+    mine = _correspondent(admin, "sam@example.org", score=2.0)
+    _correspondent(colleague, "sam@example.org", score=3.0)
+
+    with committed():
+        response = _promote(client, mine, is_org_contact=True)
+
+    assert response.status_code == 201, response.content
+    shared = models.Contact.objects.get()
+    assert (shared.owner, shared.scope) == (None, Scope.ORGANIZATION)
+    assert not models.Correspondent.objects.exists()
+    scores = {i.user: i.score for i in models.Interaction.objects.all()}
+    assert scores == {admin: 2.0, colleague: 3.0}
+    assert all(i.contact == shared for i in models.Interaction.objects.all())
 
 
 def test_promote_merges_into_a_contact_the_user_already_sees(client, user):
