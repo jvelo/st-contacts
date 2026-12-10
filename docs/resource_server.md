@@ -273,8 +273,10 @@ happened**, so the ranking reflects real shares and messages, not clicks.
     collect, because anyone can send an email to the user.
   - A kind that does not collect adds to the score of an address that
     Contacts already keeps. It does not add a new address.
-  - `name` is the name of the person. Contacts uses it when the address
-    has no name yet. It does not replace a name.
+  - An item by address can have a `name`, for example "Bob Martin" from
+    `Bob Martin <bob@example.org>`. Contacts shows this name with the
+    collected address. Contacts keeps the first name that it gets. A later
+    item with a different name does not change it.
   - Contacts keeps one collected address for each user and address. It
     compares addresses in lower case.
   - When the user gets a contact with the address, a background task moves
