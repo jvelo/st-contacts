@@ -289,8 +289,8 @@ happened**, so the ranking reflects real shares and messages, not clicks.
     then occurs in the background, so it can take some time. In that time,
     the search can suggest the same person two times: as a contact and as
     a collected address.
-  - A report and this move do not run at the same time, so no score is
-    lost.
+  - A call to this endpoint during this change waits for it, so its score
+    is not lost.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
 item is exactly one `uid` or one `email` (with an optional `name`). Uids the user can't see are
