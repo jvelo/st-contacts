@@ -186,9 +186,7 @@ export const useDeleteCorrespondent = withInvalidation(useCorrespondentsDestroy)
  */
 export const usePromoteCorrespondent = () => {
   const invalidate = useInvalidate();
-  return useCorrespondentsPromoteCreate({
-    mutation: { onSuccess: invalidate, onError: invalidate },
-  });
+  return useCorrespondentsPromoteCreate({ mutation: { onSettled: invalidate } });
 };
 
 export const useCarddavChannels = () => {

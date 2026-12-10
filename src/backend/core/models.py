@@ -1431,8 +1431,8 @@ class Correspondent(BaseModel):
     with the address (``/external_api/v1.0/interactions/``), and the search
     suggests it. It is private to the user and stays out of the address
     book: no contact list, CardDAV, export, import match, group or label.
-    It goes away shortly after a contact the user sees gets the address
-    (see ``core.services.correspondents``).
+    When a contact the user sees gets the address, a merge removes it. The
+    merge is best effort (see ``core.services.correspondents``).
     """
 
     user = models.ForeignKey(

@@ -1,26 +1,29 @@
 """Correspondents: the addresses a user interacts with but has no contact for.
 
-A ``Correspondent`` holds one of them. Interactions reported by address
-create it (for the kinds that collect, see ``interactions.collects``), and
-the search suggests it.
+A ``Correspondent`` holds one of these addresses. A report by address
+creates it, for the kinds that collect (see ``interactions.collects``). The
+search suggests it.
 
-When the user sees a contact under its address, the correspondent merges
-into that contact: its score moves to the contact, then it goes away. One
-person never shows twice. Two triggers lead to the merge:
+When the user sees a contact under the address, the correspondent merges
+into that contact. Its score moves to the contact, then the correspondent
+goes away. Two triggers start the merge:
 
 - Promotion (``promote``): the user adds the correspondent to their
-  contacts. It runs at once.
+  contacts. The merge runs in the same request.
 - Reconciliation (``reconcile``): a contact write makes the address resolve
-  to a card. A save queues it for after the commit
-  (``core.tasks.reconcile_correspondents_later``), so a write takes no lock
-  for it, and the correspondent can show for a few seconds more. Delivery
-  is best effort: the command ``reconcile_correspondents`` merges what a
-  lost task left.
+  to a card. The write queues a task for after the commit
+  (``core.tasks.reconcile_correspondents_later``), and takes no lock for
+  it. Delivery is best effort. The command ``reconcile_correspondents``
+  merges what a lost task left.
 
-Both run under the user lock (``user_transactions.serialize_for_user``), like
-the reports, so a report and a merge never run at the same time. Ordinary
-contact edits do not take that lock: a merge reads the current state, and
-the card can change right after it.
+A correspondent can exist next to a saved contact until a reconciliation
+succeeds. In that time, the search can suggest both.
+
+Promotion, reconciliation and the reports run under the user lock
+(``user_transactions.serialize_for_user``). For one user, a report and a
+merge never run at the same time. Ordinary contact edits do not take that
+lock. A merge reads the current state, and the card can change right after
+it.
 """
 
 from django.core.exceptions import PermissionDenied
@@ -110,12 +113,14 @@ def merge_address(user, address, contact):
 
 
 def reconcile(user, addresses=None):
-    """Merge each correspondent of *user* that now resolves to a card.
+    """Merge each correspondent of *user* whose address resolves to a card.
 
-    Only the correspondents of *addresses*, when given. A correspondent
+    Only the correspondents of *addresses*, when given. Each correspondent
     merges into the card that ``address_book.find`` gives for its address.
-    Runs again without effect. Returns how many merged. Raises
-    ``PermissionDenied`` for a deleted, inactive or moved user.
+    It is safe to repeat: a merged correspondent is gone. A later run can
+    merge correspondents that became eligible since. Returns how many
+    merged. Raises ``PermissionDenied`` for a deleted, inactive or moved
+    user.
     """
     with user_transactions.serialize_for_user(user):
         rows = models.Correspondent.objects.filter(
@@ -137,12 +142,16 @@ def reconcile(user, addresses=None):
 
 
 def reconcile_contact(contact_id, user_id=None):
-    """Reconcile the users who can see *contact_id* under its addresses.
+    """Reconcile the correspondents that *contact_id* can make redundant.
 
-    The user *user_id* only, when given; else the owner of a personal
-    contact, or the members of the organization of a shared one. Only the
-    users with a correspondent for one of its addresses. A user who changed
-    meanwhile is skipped. Returns how many correspondents merged.
+    The contact selects the candidates only: its addresses, and the users
+    who can see it. These users are *user_id* when given. Else they are the
+    owner of a personal contact, or the members of the organization of a
+    shared one. Only users with a correspondent for one of the addresses
+    take part. For each user, ``reconcile`` resolves each address again.
+    The destination can be another contact that takes precedence, for
+    example a personal contact before the organization's. A user who
+    changed meanwhile is skipped. Returns how many correspondents merged.
     """
     contact = (
         models.Contact.objects.filter(pk=contact_id)
@@ -177,17 +186,21 @@ def reconcile_contact(contact_id, user_id=None):
 def promote(user, correspondent_id, address, create):
     """Make sure *user* has a contact for a correspondent, with its score.
 
-    *correspondent_id* names the correspondent, and *address* is its address
-    as the user saw it. Under the user lock, the address is looked up again
-    (the correspondent's own address, while it exists). When the user sees a
-    card under it, that card is the contact. Else, if the correspondent
-    exists, ``create()`` makes one. The correspondent, if still there,
-    merges into the contact. A retry, or a reconciliation that ran while the
-    user filled the form, finds the contact made before. Returns
-    ``(contact, created)``.
+    *correspondent_id* names the correspondent. *address* is its address as
+    the user saw it. The form can change the emails of the new contact, but
+    not this address. Under the user lock, the address resolves again. While
+    the correspondent exists, its own address is used.
+
+    - When the user sees a card under the address, that card is the contact.
+    - Else, when the correspondent exists, ``create()`` makes the contact.
+    - The correspondent, if it exists, merges into the contact.
+
+    No record links a promotion to its contact. A retry gets the contact
+    that resolves the address now. This is the first contact only while it
+    has the address. Returns ``(contact, created)``.
 
     Raises ``Correspondent.DoesNotExist`` when the correspondent is gone and
-    no card has the address: the request is stale, and nothing is created.
+    no card has the address. The request is stale, and nothing is created.
     """
     with user_transactions.serialize_for_user(user):
         correspondent = models.Correspondent.objects.filter(

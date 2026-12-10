@@ -174,12 +174,16 @@ interface ContactFormModalProps {
    * to pre-fill the form.
    */
   forkSourceId?: string;
-  /** Values of a new contact, when `contact` is null. */
+  /**
+   * Initial values of a new contact, when `contact` is null. Only the name
+   * fields, `kind` and `emails` are read.
+   */
   prefill?: Partial<Contact>;
   /**
-   * The correspondent that the new contact replaces, with its address: the
-   * server creates a personal contact with its score, or returns the
-   * contact the user already has under that address.
+   * The correspondent that the new contact replaces. `email` is its
+   * original address. It stays the same when the user edits the emails of
+   * the form. The server returns the contact the user already has under
+   * that address, or creates a personal contact. The contact gets the score.
    */
   promote?: { id: string; email: string };
   onSaved?: (contact: Contact) => void;

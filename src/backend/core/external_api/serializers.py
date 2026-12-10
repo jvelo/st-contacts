@@ -263,8 +263,9 @@ class InteractionItemSerializer(serializers.Serializer):
 
     ``{"uid": …}`` for a card picked from the search, of any kind (their
     ids never collide); ``{"email": …}`` when the app only knows the
-    address: Contacts finds the contact or group behind it, or else keeps
-    the address in the user's correspondents, with ``name``.
+    address: Contacts finds the contact or group behind it. Else, for a
+    kind that collects, Contacts keeps the address for the user, with
+    ``name``.
     """
 
     uid = serializers.CharField(
@@ -276,7 +277,7 @@ class InteractionItemSerializer(serializers.Serializer):
         allow_blank=True,
         max_length=255,
         help_text="With email: the name the app shows for the address. "
-        "It names a new correspondent.",
+        "It names a new collected address, or fills the empty name of one.",
     )
 
     def validate(self, attrs):

@@ -614,19 +614,38 @@ def _report(user, address):
     )
 
 
-def _in_thread(target):
-    """Start ``target`` in a thread with its own database connection."""
-    done = threading.Event()
+class _Worker:
+    """Run *target* in a thread with its own database connection.
 
-    def run():
-        try:
-            target()
-        finally:
-            connection.close()
-            done.set()
+    It keeps what *target* returns or raises.
+    """
 
-    threading.Thread(target=run).start()
-    return done
+    def __init__(self, target):
+        self._done = threading.Event()
+        self._result = None
+        self._error = None
+
+        def run():
+            try:
+                self._result = target()
+            except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+                self._error = error
+            finally:
+                connection.close()
+                self._done.set()
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def finished(self, timeout):
+        """Whether *target* ended within *timeout* seconds."""
+        return self._done.wait(timeout)
+
+    def result(self, timeout=10):
+        """What *target* returned. Raise what it raised."""
+        assert self._done.wait(timeout), "The worker did not end in time."
+        if self._error is not None:
+            raise self._error
+        return self._result
 
 
 @pytest.mark.django_db(transaction=True)
@@ -636,9 +655,9 @@ def test_a_merge_waits_for_a_report_of_the_address():
 
     with transaction.atomic():
         _report(user, "sam@example.org")
-        merged = _in_thread(lambda: _contact(user, "sam@example.org"))
-        assert not merged.wait(0.5)
-    assert merged.wait(10)
+        merge = _Worker(lambda: _contact(user, "sam@example.org"))
+        assert not merge.finished(0.5)
+    merge.result()
 
     assert not models.Correspondent.objects.exists()
     assert models.Interaction.objects.get().count == 2
@@ -655,8 +674,7 @@ def test_a_report_during_a_save_merges_after_the_commit():
 
     with transaction.atomic():
         sam = _contact(user, "sam@example.org")
-        reported = _in_thread(lambda: _report(user, "sam@example.org"))
-        assert reported.wait(10)
+        _Worker(lambda: _report(user, "sam@example.org")).result()
         assert models.Correspondent.objects.exists()
 
     assert not models.Correspondent.objects.exists()
@@ -680,21 +698,8 @@ def test_the_uid_of_a_merged_correspondent_matches_nothing(user, committed):
     assert models.Interaction.objects.get().contact == sam
 
 
-def _in_thread_with_result(target):
-    """Like ``_in_thread``, and keep what ``target`` returns or raises."""
-    outcome = {}
-
-    def run():
-        try:
-            outcome["result"] = target()
-        except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            outcome["error"] = error
-
-    return _in_thread(run), outcome
-
-
 @pytest.mark.django_db(transaction=True)
-def test_two_events_bump_their_rows_in_the_same_order():
+def test_a_report_waits_for_another_report_of_the_user():
     user = factories.UserFactory()
     low, high = sorted(
         (_contact(user, "a@example.org"), _contact(user, "b@example.org")),
@@ -708,12 +713,11 @@ def test_two_events_bump_their_rows_in_the_same_order():
 
     with transaction.atomic():
         share(low)
-        done, outcome = _in_thread_with_result(lambda: share(high, low))
-        assert not done.wait(0.5)
+        report = _Worker(lambda: share(high, low))
+        assert not report.finished(0.5)
         share(high)
-    assert done.wait(10)
 
-    assert outcome == {"result": 2}
+    assert report.result() == 2
     assert [i.count for i in models.Interaction.objects.all()] == [2, 2]
 
     models.Contact.objects.all().delete()
@@ -727,14 +731,13 @@ def test_a_report_by_uid_during_a_save_counts_on_the_contact():
 
     with transaction.atomic():
         sam = _contact(user, "sam@example.org")
-        done, outcome = _in_thread_with_result(
+        report = _Worker(
             lambda: interactions.record(
                 user, "share", [{"type": interactions.UID, "id": correspondent.pk}]
             )
         )
-        assert done.wait(10)
+        assert report.result() == 1
 
-    assert outcome == {"result": 1}
     assert not models.Correspondent.objects.exists()
     interaction = models.Interaction.objects.get()
     assert (interaction.contact, interaction.count) == (sam, 2)
@@ -752,17 +755,16 @@ def test_a_report_waits_for_a_delete_of_the_address():
 
     with transaction.atomic():
         assert client.delete(f"{URL}{correspondent.pk}/").status_code == 204
-        done, outcome = _in_thread_with_result(
+        report = _Worker(
             lambda: interactions.record(
                 user,
                 "email_received",
                 [{"type": interactions.EMAIL, "value": "sam@example.org"}],
             )
         )
-        assert not done.wait(0.5)
-    assert done.wait(10)
+        assert not report.finished(0.5)
 
-    assert outcome == {"result": 0}
+    assert report.result() == 0
     assert not models.Correspondent.objects.exists()
     assert not models.Interaction.objects.exists()
 

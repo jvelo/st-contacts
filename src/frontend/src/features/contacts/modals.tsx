@@ -16,7 +16,7 @@ import type { Contact, ContactGroup, ContactListItem } from "./types";
 type ModalState =
   /**
    * `forkSourceId`: edit a local copy of that read-only contact.
-   * `prefill`: the values of a new contact (a correspondent to add).
+   * `prefill`: initial values of a new contact (see `ContactFormModal`).
    * `promote`: the correspondent (id and address) that the new contact
    *   replaces.
    */

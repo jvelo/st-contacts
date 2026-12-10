@@ -440,12 +440,10 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
 
 
 def reconcile_correspondents_later(*, contact_id=None, user_id=None):
-    """Queue the merge of the correspondents a write made redundant.
+    """Queue ``reconcile_correspondents_task`` after the commit.
 
-    It runs after the commit. For *contact_id*, or for every correspondent
-    of *user_id* when no contact is given (see ``reconcile_correspondents_task``).
-    The merge is best effort: a failure to queue it (the broker is down) is
-    logged, and the write goes on.
+    A failure to queue it (the broker is down) is logged, and the write goes
+    on.
     """
 
     def queue():
@@ -461,10 +459,9 @@ def reconcile_correspondents_later(*, contact_id=None, user_id=None):
 def reconcile_correspondents_task(contact_id=None, user_id=None):
     """Merge the correspondents that a contact write made redundant.
 
-    For the contact *contact_id* (and the user *user_id* only, when given),
-    or for every correspondent of *user_id* (see
-    ``core.services.correspondents``). A user who changed meanwhile is
-    skipped.
+    With *contact_id*, see ``correspondents.reconcile_contact``. Without it,
+    reconcile every correspondent of *user_id*. A user who changed
+    meanwhile is skipped.
     """
     from django.core.exceptions import PermissionDenied  # noqa: PLC0415
 

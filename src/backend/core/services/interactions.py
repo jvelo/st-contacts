@@ -11,10 +11,10 @@ knows addresses, like Messages): ``resolve_email`` finds the row behind an
 address. A uid doesn't say which table it is in, and doesn't need to: ids
 are random UUIDs, so one exists in at most one of them.
 
-An address that matches no contact or group goes to the user's other
-contacts (``core.services.correspondents``): a correspondent is created for
-the kinds that collect (``collects``), and an existing correspondent counts
-for every kind.
+An address that matches no contact or group counts on the user's
+correspondent for it (``core.services.correspondents``). Only the kinds that
+collect (``collects``) create a correspondent. Every kind counts on an
+existing one.
 """
 
 from django.conf import settings
@@ -120,11 +120,11 @@ def record(user, kind, items):
     Items the user can't see are ignored (but still count as people in the
     event); so is the user's own address. An address matching no contact
     or group counts on the user's correspondent for it (see the module's
-    docstring); without one, it is ignored too. A row named twice, by id
-    or by address, counts once, on the row its overlay covers. Returns how
-    many rows were bumped. Serializes with the other reports, contact
-    additions and merges of correspondents for this user. It bumps its rows
-    in a fixed order, so two events cannot wait for each other.
+    docstring); without one, it is ignored too. Items that resolve to the
+    same row count once, on the row its overlay covers. Before a pending
+    merge, a contact and its correspondent are two rows: an item for each
+    counts on each. Returns how many rows were bumped. It runs under the
+    user lock, one at a time with the other reports and merges of this user.
     """
     with user_transactions.serialize_for_user(user):
         return _record(user, kind, items)
@@ -154,8 +154,6 @@ def _record(user, kind, items):
     # One timestamp for the whole event: the people in it get the same
     # rank, so the name orders them, not microseconds apart.
     now = timezone.now()
-    for (target_type, _pk), row in sorted(
-        targets.items(), key=lambda entry: (entry[0][0], str(entry[0][1]))
-    ):
+    for (target_type, _pk), row in targets.items():
         models.Interaction.record(user, **{target_type: row}, weight=amount, now=now)
     return len(targets)
