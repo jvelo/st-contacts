@@ -280,12 +280,15 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   - Contacts keeps an address only one time for a user. It compares
     addresses in lower case: `Bob@example.org` and `bob@example.org` are
     the same address.
-  - The user can get a contact with the address: they add it to their
-    contacts, or a contact of the organization gets the address. Then the
-    collected address goes away, and the contact gets its score. This
-    occurs in the background, so it can take some time. In that time, the
-    search can suggest the same person two times: as a contact and as a
-    collected address.
+  - The user can add the address to their contacts: with
+    [`POST /contacts/`](#post-contacts), or on the "Other contacts" page of
+    the web app. The collected address then becomes the new contact at
+    once, and the contact gets its score.
+  - The user can also get a contact with the address in another way, for
+    example when a contact of the organization gets it. The same change
+    then occurs in the background, so it can take some time. In that time,
+    the search can suggest the same person two times: as a contact and as
+    a collected address.
   - A report and this move do not run at the same time, so no score is
     lost.
 
