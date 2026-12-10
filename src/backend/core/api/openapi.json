@@ -1717,7 +1717,7 @@
         "/api/v1.0/other-contacts/{id}/promote/": {
             "post": {
                 "operationId": "other_contacts_promote_create",
-                "description": "Add this other contact to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. When the user\nalready sees a contact under the address, its score goes to that\ncontact instead, and ``200`` returns it. So does a retry, also after\nthe other contact went away: ``email`` finds the contact then.",
+                "description": "Add this other contact to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. When the user\nalready sees a contact under the address, its score goes to that\ncontact instead, and ``200`` returns it. So does a retry, also after\nthe other contact went away: ``email`` finds the contact then.\n``404`` when the other contact is gone and no contact has ``email``.",
                 "parameters": [
                     {
                         "in": "path",

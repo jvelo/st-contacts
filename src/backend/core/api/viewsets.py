@@ -737,6 +737,7 @@ class CorrespondentViewSet(
         already sees a contact under the address, its score goes to that
         contact instead, and ``200`` returns it. So does a retry, also after
         the other contact went away: ``email`` finds the contact then.
+        ``404`` when the other contact is gone and no contact has ``email``.
         """
         try:
             correspondent_id = uuid.UUID(str(pk))
@@ -761,9 +762,12 @@ class CorrespondentViewSet(
             serializer.is_valid(raise_exception=True)
             return serializer.save()
 
-        contact, created = correspondents.promote(
-            request.user, correspondent_id, address, create
-        )
+        try:
+            contact, created = correspondents.promote(
+                request.user, correspondent_id, address, create
+            )
+        except models.Correspondent.DoesNotExist as error:
+            raise drf_exceptions.NotFound() from error
         return response.Response(
             serializers.ContactSerializer(contact, context=context).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,

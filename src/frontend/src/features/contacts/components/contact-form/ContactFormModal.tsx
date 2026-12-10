@@ -19,7 +19,7 @@ import {
 } from "@gouvfr-lasuite/ui-components";
 import { useAuth } from "@/features/auth/Auth";
 import { ImageAdd, Plus, XMark } from "@gouvfr-lasuite/ui-components/icons";
-import { errorToString } from "@/features/api/APIError";
+import { APIError, errorToString } from "@/features/api/APIError";
 import { useConfig } from "@/features/config/ConfigProvider";
 import {
   useCreateContact,
@@ -355,7 +355,8 @@ export const ContactFormModal = ({
       onClose();
       onSaved?.(saved.data);
     } catch (err) {
-      setError(errorToString(err as Error));
+      const gone = promote && err instanceof APIError && err.code === 404;
+      setError(gone ? t("contacts.form.promoteGone") : errorToString(err as Error));
     }
   };
 

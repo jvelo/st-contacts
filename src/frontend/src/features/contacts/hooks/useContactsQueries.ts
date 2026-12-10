@@ -180,8 +180,16 @@ export const useUpdateLabel = withInvalidation(useLabelsPartialUpdate);
 export const useDeleteLabel = withInvalidation(useLabelsDestroy);
 
 export const useDeleteOtherContact = withInvalidation(useOtherContactsDestroy);
-/** Add an other contact to the user's contacts, with its score. */
-export const usePromoteOtherContact = withInvalidation(useOtherContactsPromoteCreate);
+/**
+ * Add an other contact to the user's contacts, with its score. A failure
+ * also refreshes the lists: the other contact can be gone.
+ */
+export const usePromoteOtherContact = () => {
+  const invalidate = useInvalidate();
+  return useOtherContactsPromoteCreate({
+    mutation: { onSuccess: invalidate, onError: invalidate },
+  });
+};
 
 export const useCarddavChannels = () => {
   const query = useChannelsList();

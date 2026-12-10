@@ -319,6 +319,7 @@ export const getOtherContactsPromoteCreateUrl = (id: string) => {
  * already sees a contact under the address, its score goes to that
  * contact instead, and ``200`` returns it. So does a retry, also after
  * the other contact went away: ``email`` finds the contact then.
+ * ``404`` when the other contact is gone and no contact has ``email``.
  */
 export const otherContactsPromoteCreate = async (
   id: string,

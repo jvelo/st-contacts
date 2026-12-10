@@ -516,8 +516,8 @@ def test_promote_after_a_reconciliation_returns_the_contact_that_took_it(
     assert models.Interaction.objects.get().contact == shared
 
 
-def test_promote_of_a_deleted_other_contact_creates_the_contact(client, user):
-    """The user deleted the other contact meanwhile: the contact is still made."""
+def test_promote_of_a_deleted_other_contact_is_not_found(client, user):
+    """The user deleted the other contact meanwhile: nothing is created."""
     correspondent = _correspondent(user, "sam@example.org")
     pk = correspondent.pk
     correspondent.delete()
@@ -525,9 +525,23 @@ def test_promote_of_a_deleted_other_contact_creates_the_contact(client, user):
 
     response = _promote(client, correspondent)
 
-    assert response.status_code == 201, response.content
-    assert models.Contact.objects.get().email_values == ["sam@example.org"]
-    assert not models.Interaction.objects.exists()
+    assert response.status_code == 404, response.content
+    assert not models.Contact.objects.exists()
+
+
+def test_promote_retry_with_an_edited_address_creates_no_second_contact(client, user):
+    """The form changed the address: a retry finds no source, and stops."""
+    correspondent = _correspondent(user, "sam@example.org")
+
+    first = _promote(
+        client, correspondent, emails=[{"type": "work", "value": "sam.b@example.org"}]
+    )
+    second = _promote(
+        client, correspondent, emails=[{"type": "work", "value": "sam.b@example.org"}]
+    )
+
+    assert (first.status_code, second.status_code) == (201, 404)
+    assert models.Contact.objects.get().email_values == ["sam.b@example.org"]
 
 
 def test_promote_needs_the_address_and_the_contact(client, user):
@@ -552,14 +566,13 @@ def test_promote_checks_the_fields(client, user):
     assert models.Correspondent.objects.exists()
 
 
-def test_promote_leaves_another_users_other_contact(client, user):
-    """Another user's id names nothing: the user only gets their own contact."""
+def test_cannot_promote_another_users_other_contact(client, user):
     other = factories.UserFactory(organization=user.organization)
     correspondent = _correspondent(other, "sam@example.org")
 
-    assert _promote(client, correspondent).status_code == 201
+    assert _promote(client, correspondent).status_code == 404
 
-    assert models.Contact.objects.get().owner == user
+    assert not models.Contact.objects.exists()
     assert models.Correspondent.objects.get().user == other
     assert models.Interaction.objects.get().correspondent == correspondent
 

@@ -208,6 +208,7 @@
           "changePhoto": "Change photo",
           "removePhoto": "Remove",
           "photoError": "This image could not be read.",
+          "promoteGone": "This other contact is no longer available.",
           "rgpdNotice": "The details you enter are used only to reach your contacts. Deleted contacts are kept in the trash for {{days}} days, then permanently erased."
         },
         "deleteModal": {
@@ -689,6 +690,7 @@
           "changePhoto": "Changer la photo",
           "removePhoto": "Retirer",
           "photoError": "Cette image n'a pas pu être lue.",
+          "promoteGone": "Cet autre contact n'est plus disponible.",
           "rgpdNotice": "Les coordonnées saisies servent uniquement à joindre vos interlocuteurs. Les contacts supprimés sont conservés {{days}} jours dans la corbeille, puis effacés définitivement."
         },
         "deleteModal": {
@@ -1170,6 +1172,7 @@
           "changePhoto": "Foto wijzigen",
           "removePhoto": "Verwijderen",
           "photoError": "Deze afbeelding kon niet worden gelezen.",
+          "promoteGone": "Dit andere contact is niet meer beschikbaar.",
           "rgpdNotice": "De gegevens die u invoert worden alleen gebruikt om uw contacten te bereiken. Verwijderde contacten blijven {{days}} dagen in de prullenbak en worden daarna definitief gewist."
         },
         "deleteModal": {

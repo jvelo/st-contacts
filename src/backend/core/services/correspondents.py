@@ -180,10 +180,14 @@ def promote(user, correspondent_id, address, create):
     *correspondent_id* names the other contact, and *address* is its address
     as the user saw it. Under the user lock, the address is looked up again
     (the correspondent's own address, while it exists). When the user sees a
-    card under it, that card is the contact; else ``create()`` makes one.
-    The correspondent, if still there, merges into the contact. A retry, or
-    a reconciliation that ran while the user filled the form, finds the
-    contact made before. Returns ``(contact, created)``.
+    card under it, that card is the contact. Else, if the correspondent
+    exists, ``create()`` makes one. The correspondent, if still there,
+    merges into the contact. A retry, or a reconciliation that ran while the
+    user filled the form, finds the contact made before. Returns
+    ``(contact, created)``.
+
+    Raises ``Correspondent.DoesNotExist`` when the correspondent is gone and
+    no card has the address: the request is stale, and nothing is created.
     """
     with user_transactions.serialize_for_user(user):
         correspondent = models.Correspondent.objects.filter(
@@ -193,9 +197,12 @@ def promote(user, correspondent_id, address, create):
             correspondent.user = user
             address = correspondent.value
         contact = address_book.find(user, address)
+        if correspondent is None:
+            if contact is None:
+                raise models.Correspondent.DoesNotExist
+            return contact, False
         created = contact is None
         if created:
             contact = create()
-        if correspondent is not None:
-            merge_correspondent_into_contact(correspondent, contact)
+        merge_correspondent_into_contact(correspondent, contact)
         return contact, created
