@@ -277,8 +277,9 @@ happened**, so the ranking reflects real shares and messages, not clicks.
     `Bob Martin <bob@example.org>`. Contacts shows this name with the
     collected address. Contacts keeps the first name that it gets. A later
     item with a different name does not change it.
-  - Contacts keeps one collected address for each user and address. It
-    compares addresses in lower case.
+  - Contacts keeps an address only one time for a user. It compares
+    addresses in lower case: `Bob@example.org` and `bob@example.org` are
+    the same address.
   - When the user gets a contact with the address, a background task moves
     the score to the contact. Then it removes the collected address. Until
     the task runs, the search can show both. The task is best effort.
