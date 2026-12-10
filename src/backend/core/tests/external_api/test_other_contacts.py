@@ -282,14 +282,17 @@ def test_the_weight_leaves_the_stored_score(api, user):
     ).score == pytest.approx(3.0)
 
 
-def test_a_promoted_contact_ranks_with_its_whole_score(api, user):
+def test_a_promoted_contact_ranks_with_its_whole_score(
+    api, user, django_capture_on_commit_callbacks
+):
     """The contact gets the whole score, and the weight no longer applies."""
     bob = contact(user, full_name="Bob", emails=("bob@example.org",))
     models.Interaction.record(user, contact=bob, weight=2.0)
     _correspondent(user, "sam@example.org", score=3.0)
     assert _emails(api) == ["bob@example.org", "sam@example.org"]
 
-    sam = contact(user, full_name="Sam", emails=("sam@example.org",))
+    with django_capture_on_commit_callbacks(execute=True):
+        sam = contact(user, full_name="Sam", emails=("sam@example.org",))
 
     assert models.Interaction.objects.get(contact=sam).score == pytest.approx(3.0)
     assert _emails(api) == ["sam@example.org", "bob@example.org"]
@@ -396,7 +399,7 @@ def test_add_as_contact_waits_for_a_report_of_the_address(api, user):
 
 @pytest.mark.django_db(transaction=True)
 def test_add_as_contact_waits_for_a_save_of_the_address(api, user):
-    """A save holds the CardDAV counter, then the address: no deadlock."""
+    """A save holds the CardDAV counter: the addition waits, no deadlock."""
     outcome = {}
 
     def add():

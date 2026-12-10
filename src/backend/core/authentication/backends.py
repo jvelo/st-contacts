@@ -21,6 +21,7 @@ from core.models import (
     DuplicateEmailError,
     Organization,
 )
+from core.tasks import reconcile_correspondents_later
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +127,7 @@ def resolve_organization(user, claims, entitlements=None):
             user.organization = org
             user.save(update_fields=["organization", "updated_at"])
             _move_user_data(user, old_org_id, org)
+            reconcile_correspondents_later(user_id=user.pk)
 
 
 class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):

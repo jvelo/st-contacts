@@ -269,7 +269,8 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   `email_received`: anyone can send an email); the other kinds only add to
   an existing one. `name` names
   a new other contact. When a contact that the user sees gets the address,
-  the other contact goes away and the contact gets its score. Contacts
+  the other contact goes away a few seconds later (a background task), and
+  the contact gets its score. Contacts
   identifies an other contact by the user and the normalized address
   (lower case). The report of an address and this merge do not run at the
   same time, so no score is lost or counted twice.
@@ -344,7 +345,8 @@ channel only acts for its organization's users. With a user token,
   optional: without it the contact shows its address. The other contact with
   this address, if any, goes away. The new contact gets its score.
 - **`200`** with the card of the contact the user already sees under that address,
-  their own or the organization's: calling twice is harmless.
+  their own or the organization's: calling twice is harmless. That contact
+  gets the score of the other contact with this address, if any.
 - **`400`** for an invalid address or the user's own.
 
 A new contact gets a one-time boost in the ranking (`added_as_contact`):

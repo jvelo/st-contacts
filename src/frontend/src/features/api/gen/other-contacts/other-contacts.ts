@@ -19,7 +19,12 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { OtherContactsListParams, PaginatedCorrespondentList } from "../models";
+import type {
+  Contact,
+  ContactRequest,
+  OtherContactsListParams,
+  PaginatedCorrespondentList,
+} from "../models";
 
 import { fetchAPI } from "../../fetch-api";
 import type { ErrorType } from "../../fetch-api";
@@ -72,8 +77,8 @@ export const getOtherContactsListUrl = (params?: OtherContactsListParams) => {
  * The user's other contacts: addresses they interacted with in other apps.
  *
  * Listed by rank, as the search ranks them. A delete removes the address
- * and its score. To keep an address, the user creates a contact with it:
- * the other contact then goes away.
+ * and its score. A promotion adds it to the user's contacts, with its
+ * score.
  */
 export const otherContactsList = async (
   params?: OtherContactsListParams,
@@ -207,8 +212,8 @@ export const getOtherContactsDestroyUrl = (id: string) => {
  * The user's other contacts: addresses they interacted with in other apps.
  *
  * Listed by rank, as the search ranks them. A delete removes the address
- * and its score. To keep an address, the user creates a contact with it:
- * the other contact then goes away.
+ * and its score. A promotion adds it to the user's contacts, with its
+ * score.
  */
 export const otherContactsDestroy = async (
   id: string,
@@ -283,4 +288,132 @@ export const useOtherContactsDestroy = <TError = ErrorType<unknown>, TContext = 
   TContext
 > => {
   return useMutation(getOtherContactsDestroyMutationOptions(options), queryClient);
+};
+export type otherContactsPromoteCreateResponse200 = {
+  data: Contact;
+  status: 200;
+};
+
+export type otherContactsPromoteCreateResponse201 = {
+  data: Contact;
+  status: 201;
+};
+
+export type otherContactsPromoteCreateResponseSuccess = (
+  | otherContactsPromoteCreateResponse200
+  | otherContactsPromoteCreateResponse201
+) & {
+  headers: Headers;
+};
+
+export type otherContactsPromoteCreateResponse = otherContactsPromoteCreateResponseSuccess;
+
+export const getOtherContactsPromoteCreateUrl = (id: string) => {
+  return `/api/v1.0/other-contacts/${id}/promote/`;
+};
+
+/**
+ * Add this other contact to the user's contacts, with its score.
+ *
+ * The body is the new contact (personal). ``201`` with the new contact.
+ * When the user already sees a contact under the address, its score goes
+ * to that contact instead, and ``200`` returns it. ``404`` when the
+ * other contact is gone, for example after a first promotion.
+ */
+export const otherContactsPromoteCreate = async (
+  id: string,
+  contactRequest?: ContactRequest,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<otherContactsPromoteCreateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return fetchAPI<otherContactsPromoteCreateResponse>(getOtherContactsPromoteCreateUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(contactRequest),
+  });
+};
+
+export const getOtherContactsPromoteCreateMutationKey = () =>
+  ["otherContactsPromoteCreate"] as const;
+
+export const getOtherContactsPromoteCreateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+    TError,
+    OtherContactsPromoteCreateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+  TError,
+  OtherContactsPromoteCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getOtherContactsPromoteCreateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+    OtherContactsPromoteCreateMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return otherContactsPromoteCreate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OtherContactsPromoteCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof otherContactsPromoteCreate>>
+>;
+export type OtherContactsPromoteCreateMutationBody = ContactRequest | undefined;
+export type OtherContactsPromoteCreateMutationError = ErrorType<unknown>;
+export type OtherContactsPromoteCreateMutationVariables = { id: string; data?: ContactRequest };
+
+export const useOtherContactsPromoteCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+      TError,
+      OtherContactsPromoteCreateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+  TError,
+  OtherContactsPromoteCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getOtherContactsPromoteCreateMutationOptions(options), queryClient);
 };

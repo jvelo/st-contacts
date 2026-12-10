@@ -3,6 +3,7 @@
 # pylint: disable=import-outside-toplevel
 
 import logging
+from functools import partial
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -437,3 +438,44 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
         logger.exception("Import of a %s file failed", file_format)
         return _failure("The file could not be read.")
     return {"status": "SUCCESS", "result": result, "error": None}
+
+
+def reconcile_correspondents_later(*, contact_id=None, user_id=None):
+    """Queue the merge of the other contacts a write made redundant.
+
+    It runs after the commit. For *contact_id*, or for every other contact
+    of *user_id* when no contact is given (see ``reconcile_correspondents_task``).
+    """
+    transaction.on_commit(
+        partial(
+            reconcile_correspondents_task.send,
+            contact_id=str(contact_id) if contact_id else None,
+            user_id=str(user_id) if user_id else None,
+        )
+    )
+
+
+@register_task(queue="default", store_results=False)
+def reconcile_correspondents_task(contact_id=None, user_id=None):
+    """Merge the other contacts that a contact write made redundant.
+
+    For the contact *contact_id* (and the user *user_id* only, when given),
+    or for every other contact of *user_id* (see
+    ``core.services.correspondents``). A user who changed meanwhile is
+    skipped.
+    """
+    from django.core.exceptions import PermissionDenied  # noqa: PLC0415
+
+    from core.models import User  # noqa: PLC0415
+    from core.services import correspondents  # noqa: PLC0415
+
+    if contact_id is not None:
+        correspondents.reconcile_contact(contact_id, user_id)
+        return
+    user = User.objects.filter(pk=user_id).first()
+    if user is None:
+        return
+    try:
+        correspondents.reconcile(user)
+    except PermissionDenied:
+        return

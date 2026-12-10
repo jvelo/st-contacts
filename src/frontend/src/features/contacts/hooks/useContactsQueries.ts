@@ -40,6 +40,7 @@ import {
 import {
   useOtherContactsDestroy,
   useOtherContactsList,
+  useOtherContactsPromoteCreate,
 } from "@/features/api/gen/other-contacts/other-contacts";
 import {
   useChannelsCreate,
@@ -179,6 +180,8 @@ export const useUpdateLabel = withInvalidation(useLabelsPartialUpdate);
 export const useDeleteLabel = withInvalidation(useLabelsDestroy);
 
 export const useDeleteOtherContact = withInvalidation(useOtherContactsDestroy);
+/** Add an other contact to the user's contacts, with its score. */
+export const usePromoteOtherContact = withInvalidation(useOtherContactsPromoteCreate);
 
 export const useCarddavChannels = () => {
   const query = useChannelsList();

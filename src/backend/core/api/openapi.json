@@ -1624,7 +1624,7 @@
         "/api/v1.0/other-contacts/": {
             "get": {
                 "operationId": "other_contacts_list",
-                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. To keep an address, the user creates a contact with it:\nthe other contact then goes away.",
+                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
                 "parameters": [
                     {
                         "name": "page",
@@ -1682,7 +1682,7 @@
         "/api/v1.0/other-contacts/{id}/": {
             "delete": {
                 "operationId": "other_contacts_destroy",
-                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. To keep an address, the user creates a contact with it:\nthe other contact then goes away.",
+                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
                 "parameters": [
                     {
                         "in": "path",
@@ -1710,6 +1710,67 @@
                 "responses": {
                     "204": {
                         "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/other-contacts/{id}/promote/": {
+            "post": {
+                "operationId": "other_contacts_promote_create",
+                "description": "Add this other contact to the user's contacts, with its score.\n\nThe body is the new contact (personal). ``201`` with the new contact.\nWhen the user already sees a contact under the address, its score goes\nto that contact instead, and ``200`` returns it. ``404`` when the\nother contact is gone, for example after a first promotion.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "other-contacts"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ContactRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }

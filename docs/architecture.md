@@ -176,6 +176,11 @@ python manage.py purge_carddav_changes
 
   and the same with `purge_carddav_changes` (e.g. at `30 3 * * *`).
 
+`reconcile_correspondents` merges each other contact into the contact that
+now has its address. A background task does this after each contact write.
+Run the command when a task was lost, for example after the worker or Redis
+was down.
+
 ## Development services
 
 | Service     | URL / port                  |

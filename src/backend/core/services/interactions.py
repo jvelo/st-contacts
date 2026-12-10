@@ -122,37 +122,17 @@ def record(user, kind, items):
     or group counts on the user's correspondent for it (see the module's
     docstring); without one, it is ignored too. A row named twice, by id
     or by address, counts once, on the row its overlay covers. Returns how
-    many rows were bumped. Serializes with other reports and external
-    contact additions for this user. The event holds the locks of its
-    addresses and of the correspondents it names by uid (``models.lock_addresses``)
-    until it is recorded. It bumps its rows in a fixed order, so two events
-    cannot wait for each other.
+    many rows were bumped. Serializes with the other reports, contact
+    additions and merges of other contacts for this user. It bumps its rows
+    in a fixed order, so two events cannot wait for each other.
     """
     with user_transactions.serialize_for_user(user):
         return _record(user, kind, items)
 
 
-def _correspondent_addresses(user, items):
-    """The addresses of the correspondents of *user* that *items* name by uid."""
-    return models.Correspondent.objects.filter(
-        user=user,
-        kind=models.CorrespondentKind.EMAIL,
-        pk__in={item["id"] for item in items},
-    ).values_list("value", flat=True)
-
-
 def _record(user, kind, items):
     unique = {_item_key(item): item for item in items}
-    by_uid = [item for item in unique.values() if item["type"] != EMAIL]
-    models.lock_addresses(
-        models.CorrespondentKind.EMAIL,
-        [
-            *(key[1] for key in unique if key[0] == EMAIL),
-            *_correspondent_addresses(user, by_uid),
-        ],
-    )
-    # Loaded after the locks: a correspondent merged in the meantime is gone.
-    rows = _visible(user, by_uid)
+    rows = _visible(user, [item for item in unique.values() if item["type"] != EMAIL])
     targets = {_target(row): row for row in rows}
     create = collects(kind)
     people = len(unique)

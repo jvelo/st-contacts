@@ -25,6 +25,7 @@ import {
   useCreateContact,
   useForkContact,
   useLabels,
+  usePromoteOtherContact,
   useUpdateContact,
 } from "../../hooks/useContactsQueries";
 import { composedNameOf, isOrganization } from "../../utils";
@@ -175,6 +176,12 @@ interface ContactFormModalProps {
   forkSourceId?: string;
   /** Values of a new contact, when `contact` is null. */
   prefill?: Partial<Contact>;
+  /**
+   * The other contact that the new contact replaces: the server creates a
+   * personal contact with its score, or gives the score to a contact the
+   * user already has under that address.
+   */
+  promoteId?: string;
   onSaved?: (contact: Contact) => void;
 }
 
@@ -184,6 +191,7 @@ export const ContactFormModal = ({
   onClose,
   forkSourceId,
   prefill,
+  promoteId,
   onSaved,
 }: ContactFormModalProps) => {
   const { t } = useTranslation();
@@ -191,6 +199,7 @@ export const ContactFormModal = ({
   const createContact = useCreateContact();
   const updateContact = useUpdateContact();
   const forkContact = useForkContact();
+  const promoteOtherContact = usePromoteOtherContact();
   const { labels } = useLabels();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -274,7 +283,11 @@ export const ContactFormModal = ({
   const [error, setError] = useState<string | null>(null);
 
   const isEdit = contact !== null;
-  const isPending = createContact.isPending || updateContact.isPending || forkContact.isPending;
+  const isPending =
+    createContact.isPending ||
+    updateContact.isPending ||
+    forkContact.isPending ||
+    promoteOtherContact.isPending;
   const { user } = useAuth();
   const [shareOnCreate, setShareOnCreate] = useState(false);
   // Editing a shared contact itself (administrators), or creating one.
@@ -331,6 +344,8 @@ export const ContactFormModal = ({
         saved = await updateContact.mutateAsync({ id: overlay.data.id, data: payload });
       } else if (isEdit) {
         saved = await updateContact.mutateAsync({ id: contact.id, data: payload });
+      } else if (promoteId) {
+        saved = await promoteOtherContact.mutateAsync({ id: promoteId, data: payload });
       } else {
         saved = await createContact.mutateAsync({ data: payload });
       }
@@ -365,7 +380,7 @@ export const ContactFormModal = ({
     >
       <div className="contact-form">
         {error && <Alert type={VariantType.ERROR}>{error}</Alert>}
-        {!isEdit && !forkSourceId && user?.is_admin && (
+        {!isEdit && !forkSourceId && !promoteId && user?.is_admin && (
           <Checkbox
             label={t("contacts.form.shareWithOrg")}
             text={t("contacts.form.shareWithOrgHint")}

@@ -1544,11 +1544,14 @@ def test_well_known_needs_no_credentials():
     assert "WWW-Authenticate" not in dav(Client(), "PROPFIND", "/.well-known/carddav")
 
 
-def test_put_takes_the_other_contact_over(auth, user):
+def test_put_takes_the_other_contact_over(
+    auth, user, django_capture_on_commit_callbacks
+):
     correspondent = correspondents.find(user, "ada@example.org", create=True)
     models.Interaction.record(user, correspondent=correspondent, weight=2.0)
 
-    assert put(auth, f"{PERSONAL}{uuid.uuid4()}.vcf", VCARD).status_code == 201
+    with django_capture_on_commit_callbacks(execute=True):
+        assert put(auth, f"{PERSONAL}{uuid.uuid4()}.vcf", VCARD).status_code == 201
 
     assert not models.Correspondent.objects.exists()
     interaction = models.Interaction.objects.get()
@@ -1556,11 +1559,14 @@ def test_put_takes_the_other_contact_over(auth, user):
     assert interaction.score == pytest.approx(2.0)
 
 
-def test_put_update_takes_the_other_contact_over(auth, user):
+def test_put_update_takes_the_other_contact_over(
+    auth, user, django_capture_on_commit_callbacks
+):
     contact = factories.ContactFactory(owner=user, full_name="Old", emails=[])
     correspondents.find(user, "ada@example.org", create=True)
 
-    assert put(auth, f"{PERSONAL}{contact.id}.vcf", VCARD).status_code == 204
+    with django_capture_on_commit_callbacks(execute=True):
+        assert put(auth, f"{PERSONAL}{contact.id}.vcf", VCARD).status_code == 204
 
     assert not models.Correspondent.objects.exists()
 

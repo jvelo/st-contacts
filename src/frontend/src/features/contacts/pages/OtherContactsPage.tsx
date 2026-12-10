@@ -1,7 +1,7 @@
 /**
  * Other contacts: addresses the user interacted with in other apps, not in
  * their contacts. A row can become a contact (the create form opens with
- * its name and address) or be deleted.
+ * its name and address, and the contact takes its score) or be deleted.
  */
 
 import { useTranslation } from "react-i18next";
@@ -62,6 +62,7 @@ export const OtherContactsPage = () => {
                       openModal({
                         kind: "contact-form",
                         contact: null,
+                        promoteId: other.id,
                         prefill: {
                           full_name: other.name,
                           emails: [{ type: "work", value: other.email }],

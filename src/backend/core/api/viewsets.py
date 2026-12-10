@@ -32,6 +32,7 @@ from core.authentication.channel import resolve_acting_user
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
+from core.services import correspondents, user_transactions
 from core.services.import_validation import validate_import_file
 from core.services.search import Query
 from core.utils import strip_diacritics
@@ -694,8 +695,8 @@ class CorrespondentViewSet(
     """The user's other contacts: addresses they interacted with in other apps.
 
     Listed by rank, as the search ranks them. A delete removes the address
-    and its score. To keep an address, the user creates a contact with it:
-    the other contact then goes away.
+    and its score. A promotion adds it to the user's contacts, with its
+    score.
     """
 
     queryset = models.Correspondent.objects.none()
@@ -717,9 +718,45 @@ class CorrespondentViewSet(
         return queryset.order_by(F("rank").desc(), "sort_key", "pk")
 
     def perform_destroy(self, instance):
-        with transaction.atomic():
-            models.lock_addresses(instance.kind, [instance.value])
+        with user_transactions.serialize_for_user(self.request.user):
             instance.delete()
+
+    @extend_schema(
+        request=serializers.ContactSerializer,
+        responses={
+            200: serializers.ContactSerializer,
+            201: serializers.ContactSerializer,
+        },
+    )
+    @action(detail=True, methods=["post"])
+    def promote(self, request, pk=None):  # pylint: disable=unused-argument
+        """Add this other contact to the user's contacts, with its score.
+
+        The body is the new contact (personal). ``201`` with the new contact.
+        When the user already sees a contact under the address, its score goes
+        to that contact instead, and ``200`` returns it. ``404`` when the
+        other contact is gone, for example after a first promotion.
+        """
+        correspondent = self.get_object()
+        context = {**self.get_serializer_context(), "acting_user": request.user}
+        data = request.data.copy()
+        data["is_org_contact"] = False
+        serializer = serializers.ContactSerializer(data=data, context=context)
+
+        def create():
+            serializer.is_valid(raise_exception=True)
+            return serializer.save()
+
+        try:
+            contact, created = correspondents.promote(
+                request.user, correspondent.pk, create
+            )
+        except models.Correspondent.DoesNotExist as error:
+            raise drf_exceptions.NotFound() from error
+        return response.Response(
+            serializers.ContactSerializer(contact, context=context).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class ContactLabelViewSet(viewsets.ModelViewSet):

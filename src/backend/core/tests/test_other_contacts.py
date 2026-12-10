@@ -1,14 +1,17 @@
-"""Other contacts in the web app: list, delete, and the address book writes.
+"""Other contacts in the web app: list, delete, promotion and reconciliation.
 
-An other contact (``Correspondent``) goes away when a contact the user sees gets
-its address: its score moves to the contact.
+An other contact (``Correspondent``) merges into a contact when the user sees
+that contact under its address: its score moves to the contact. A contact
+write queues that merge for after the commit (``on_commit``).
 """
 
 # pylint: disable=missing-function-docstring,redefined-outer-name,unused-argument
 
 import datetime
+import io
 import threading
 
+from django.core.management import call_command
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -16,6 +19,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models
+from core.authentication.backends import resolve_organization
 from core.enums import Scope
 from core.services import correspondents, interactions
 from core.tasks import import_contacts
@@ -36,6 +40,12 @@ def client(user):
     client = APIClient()
     client.force_login(user)
     return client
+
+
+@pytest.fixture
+def committed(django_capture_on_commit_callbacks):
+    """Run the commit hooks of the block, as after a real commit."""
+    return lambda: django_capture_on_commit_callbacks(execute=True)
 
 
 def _correspondent(user, address, *, name="", score=1.0, days_ago=0):
@@ -132,20 +142,21 @@ def test_no_other_write(client, user):
     assert client.patch(f"{URL}{correspondent.pk}/", {"name": "x"}).status_code == 405
 
 
-# Promotion: a contact gets the address
+# Reconciliation: a contact write covers the address
 
 
-def test_web_create_takes_the_other_contact_over(client, user):
+def test_web_create_takes_the_other_contact_over(client, user, committed):
     _correspondent(user, "sam@example.org", score=3.0)
 
-    response = client.post(
-        CONTACTS_URL,
-        {
-            "full_name": "Sam",
-            "emails": [{"type": "work", "value": "Sam@Example.org"}],
-        },
-        format="json",
-    )
+    with committed():
+        response = client.post(
+            CONTACTS_URL,
+            {
+                "full_name": "Sam",
+                "emails": [{"type": "work", "value": "Sam@Example.org"}],
+            },
+            format="json",
+        )
 
     assert response.status_code == 201, response.content
     assert not models.Correspondent.objects.exists()
@@ -154,16 +165,17 @@ def test_web_create_takes_the_other_contact_over(client, user):
     assert (interaction.score, interaction.count) == (pytest.approx(3.0), 1)
 
 
-def test_web_update_takes_the_other_contact_over(client, user):
+def test_web_update_takes_the_other_contact_over(client, user, committed):
     sam = _contact(user, "old@example.org", full_name="Sam")
     _correspondent(user, "sam@example.org", score=2.0, days_ago=30)
     models.Interaction.record(user, contact=sam, weight=1.0)
 
-    response = client.patch(
-        f"{CONTACTS_URL}{sam.pk}/",
-        {"emails": [{"type": "work", "value": "sam@example.org"}]},
-        format="json",
-    )
+    with committed():
+        response = client.patch(
+            f"{CONTACTS_URL}{sam.pk}/",
+            {"emails": [{"type": "work", "value": "sam@example.org"}]},
+            format="json",
+        )
 
     assert response.status_code == 200, response.content
     assert not models.Correspondent.objects.exists()
@@ -173,35 +185,41 @@ def test_web_update_takes_the_other_contact_over(client, user):
     assert interaction.count == 2
 
 
-def test_restore_takes_the_other_contact_over(client, user):
+def test_restore_takes_the_other_contact_over(client, user, committed):
     sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
     _correspondent(user, "sam@example.org")
 
-    assert client.post(f"{CONTACTS_URL}{sam.pk}/restore/").status_code == 200
+    with committed():
+        assert client.post(f"{CONTACTS_URL}{sam.pk}/restore/").status_code == 200
 
     assert not models.Correspondent.objects.exists()
     assert models.Interaction.objects.get().contact == sam
 
 
-def test_a_trashed_contact_does_not_take_it(user):
-    sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
+def test_a_trashed_contact_does_not_take_it(user, committed):
     _correspondent(user, "sam@example.org")
 
-    assert models.Correspondent.absorb([sam]) == 0
+    with committed():
+        _contact(user, "sam@example.org", deleted_at=timezone.now())
+
     assert models.Correspondent.objects.exists()
 
 
-def test_an_organization_contact_takes_the_correspondents_of_its_members(user):
+def test_an_organization_contact_takes_the_correspondents_of_its_members(
+    user, committed
+):
     colleague = factories.UserFactory(organization=user.organization)
     stranger = factories.UserFactory()
     for each in (user, colleague, stranger):
         _correspondent(each, "sam@example.org")
-    shared = factories.ContactFactory(
-        owner=None,
-        organization=user.organization,
-        scope=Scope.ORGANIZATION,
-        emails=[{"type": "", "value": "sam@example.org"}],
-    )
+
+    with committed():
+        shared = factories.ContactFactory(
+            owner=None,
+            organization=user.organization,
+            scope=Scope.ORGANIZATION,
+            emails=[{"type": "", "value": "sam@example.org"}],
+        )
 
     assert list(models.Correspondent.objects.values_list("user", flat=True)) == [
         stranger.pk
@@ -233,64 +251,75 @@ def _parent_with_overlay(user, scope, overlay_emails):
 
 
 @pytest.mark.parametrize("scope", [Scope.PERSONAL, Scope.ORGANIZATION])
-def test_an_overlay_that_overrides_the_addresses_keeps_the_correspondent(user, scope):
+def test_an_overlay_that_overrides_the_addresses_keeps_the_correspondent(
+    user, scope, committed
+):
     _correspondent(user, "sam@example.org")
     parent = _parent_with_overlay(user, scope, ["other@example.org"])
 
-    parent.emails = [{"type": "", "value": "sam@example.org"}]
-    parent.save()
+    with committed():
+        parent.emails = [{"type": "", "value": "sam@example.org"}]
+        parent.save()
 
     assert models.Correspondent.objects.filter(user=user).exists()
 
 
 @pytest.mark.parametrize("scope", [Scope.PERSONAL, Scope.ORGANIZATION])
-def test_an_overlay_that_keeps_the_addresses_takes_the_correspondent(user, scope):
+def test_an_overlay_that_keeps_the_addresses_takes_the_correspondent(
+    user, scope, committed
+):
     _correspondent(user, "sam@example.org")
     parent = _parent_with_overlay(user, scope, [])
 
-    parent.emails = [{"type": "", "value": "sam@example.org"}]
-    parent.save()
+    with committed():
+        parent.emails = [{"type": "", "value": "sam@example.org"}]
+        parent.save()
 
     assert not models.Correspondent.objects.exists()
     assert models.Interaction.objects.get().contact == parent
 
 
-def test_any_save_takes_the_other_contact_over(user):
+def test_any_save_takes_the_other_contact_over(user, committed):
     """The Django admin, a shell or a script save through the model too."""
     _correspondent(user, "sam@example.org")
 
-    sam = _contact(user, "sam@example.org")
+    with committed():
+        sam = _contact(user, "sam@example.org")
 
     assert not models.Correspondent.objects.exists()
     assert models.Interaction.objects.get().contact == sam
 
 
-def test_a_save_that_keeps_the_addresses_takes_nothing(user):
+def test_a_save_that_keeps_the_addresses_takes_nothing(user, committed):
     sam = _contact(user, "sam@example.org")
     _correspondent(user, "sam@example.org")
     sam.full_name = "Sam"
 
-    sam.save(update_fields=["full_name", "updated_at"])
+    with committed():
+        sam.save(update_fields=["full_name", "updated_at"])
 
     assert models.Correspondent.objects.exists()
 
 
-def test_a_personal_contact_takes_only_its_owners_correspondent(user):
+def test_a_personal_contact_takes_only_its_owners_correspondent(user, committed):
     colleague = factories.UserFactory(organization=user.organization)
     _correspondent(colleague, "sam@example.org")
 
-    assert models.Correspondent.absorb([_contact(user, "sam@example.org")]) == 0
+    with committed():
+        _contact(user, "sam@example.org")
+
     assert models.Correspondent.objects.get().user == colleague
 
 
-def test_import_takes_the_other_contacts_over(user):
+def test_import_takes_the_other_contacts_over(user, committed):
     _correspondent(user, "ada@example.org")
     _correspondent(user, "kept@example.org")
     data = (
         "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\nEMAIL:ADA@example.org\r\nEND:VCARD\r\n"
     ).encode()
 
-    result = import_contacts(user, "vcf", data)
+    with committed():
+        result = import_contacts(user, "vcf", data)
 
     assert result["imported"] == 1
     assert list(models.Correspondent.objects.values_list("value", flat=True)) == [
@@ -307,6 +336,172 @@ def test_import_does_not_match_other_contacts(user):
     data = b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\nEMAIL:ada@example.org\r\nEND:VCARD\r\n"
 
     assert import_contacts(user, "vcf", data)["imported"] == 1
+
+
+def test_deleting_an_overlay_lets_its_parent_take_the_correspondent(user, committed):
+    """Without the overlay, the user sees the parent's address again."""
+    parent = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        scope=Scope.ORGANIZATION,
+        emails=[{"type": "", "value": "sam@example.org"}],
+    )
+    overlay = models.Contact.objects.create(
+        owner=user,
+        organization=user.organization,
+        overlay_of=parent,
+        emails=[],
+        overridden_fields=["emails"],
+    )
+    _correspondent(user, "sam@example.org")
+
+    with committed():
+        overlay.delete()
+
+    assert not models.Correspondent.objects.exists()
+    assert models.Interaction.objects.get().contact == parent
+
+
+def test_a_move_to_another_organization_merges_into_its_contacts(committed):
+    new_org = factories.OrganizationFactory(external_id="new.example")
+    shared = factories.ContactFactory(
+        owner=None,
+        organization=new_org,
+        scope=Scope.ORGANIZATION,
+        emails=[{"type": "", "value": "sam@example.org"}],
+    )
+    user = factories.UserFactory(email="alice@new.example")
+    _correspondent(user, "sam@example.org")
+
+    with committed():
+        resolve_organization(user, claims={}, entitlements={})
+
+    assert not models.Correspondent.objects.exists()
+    assert models.Interaction.objects.get().contact == shared
+
+
+def test_a_second_reconciliation_does_nothing(user, committed):
+    _correspondent(user, "sam@example.org", score=2.0)
+    with committed():
+        sam = _contact(user, "sam@example.org")
+
+    assert correspondents.reconcile_contact(sam.pk) == 0
+    assert correspondents.reconcile(user) == 0
+    assert models.Interaction.objects.get().score == pytest.approx(2.0)
+
+
+def test_a_late_reconciliation_merges_into_the_current_card(user):
+    """The task reads the contact as it is when it runs, not as it was saved."""
+    _correspondent(user, "sam@example.org")
+    sam = _contact(user, "old@example.org")
+    sam.emails = [{"type": "", "value": "sam@example.org"}]
+    sam.save()
+
+    assert correspondents.reconcile_contact(sam.pk) == 1
+    assert models.Interaction.objects.get().contact == sam
+
+
+def test_a_reconciliation_of_a_deleted_contact_does_nothing(user):
+    _correspondent(user, "sam@example.org")
+    sam = _contact(user, "sam@example.org")
+    pk = sam.pk
+    sam.delete()
+
+    assert correspondents.reconcile_contact(pk) == 0
+    assert models.Correspondent.objects.exists()
+
+
+def test_the_command_merges_what_a_lost_task_left(user):
+    _correspondent(user, "sam@example.org")
+    _correspondent(user, "kept@example.org")
+    sam = _contact(user, "sam@example.org")  # the commit hooks never run
+
+    assert models.Correspondent.objects.count() == 2
+    call_command("reconcile_correspondents", stdout=io.StringIO())
+
+    assert list(models.Correspondent.objects.values_list("value", flat=True)) == [
+        "kept@example.org"
+    ]
+    assert models.Interaction.objects.get(contact__isnull=False).contact == sam
+
+
+# Promotion: the user adds an other contact to their contacts
+
+
+def _promote(client, correspondent, **fields):
+    return client.post(
+        f"{URL}{correspondent.pk}/promote/",
+        {
+            "full_name": "Sam",
+            "emails": [{"type": "work", "value": correspondent.value}],
+            **fields,
+        },
+        format="json",
+    )
+
+
+def test_promote_creates_the_contact_with_the_score(client, user):
+    correspondent = _correspondent(user, "sam@example.org", score=3.0)
+
+    response = _promote(client, correspondent, job_title="Engineer")
+
+    assert response.status_code == 201, response.content
+    sam = models.Contact.objects.get()
+    assert response.json()["id"] == str(sam.pk)
+    assert (sam.owner, sam.full_name, sam.job_title) == (user, "Sam", "Engineer")
+    assert not models.Correspondent.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert (interaction.contact, interaction.score) == (sam, pytest.approx(3.0))
+
+
+def test_promote_makes_a_personal_contact(client, user):
+    correspondent = _correspondent(user, "sam@example.org")
+
+    response = _promote(client, correspondent, is_org_contact=True)
+
+    assert response.status_code == 201
+    assert models.Contact.objects.get().owner == user
+
+
+def test_promote_merges_into_a_contact_the_user_already_sees(client, user):
+    """A reconciliation not done yet: the promotion merges, and creates nothing."""
+    sam = _contact(user, "sam@example.org", full_name="Sam Known")
+    correspondent = _correspondent(user, "sam@example.org", score=2.0)
+
+    response = _promote(client, correspondent)
+
+    assert response.status_code == 200, response.content
+    assert response.json()["id"] == str(sam.pk)
+    assert models.Contact.objects.count() == 1
+    assert not models.Correspondent.objects.exists()
+    assert models.Interaction.objects.get().contact == sam
+
+
+def test_promote_twice_creates_one_contact(client, user):
+    correspondent = _correspondent(user, "sam@example.org")
+
+    assert _promote(client, correspondent).status_code == 201
+    assert _promote(client, correspondent).status_code == 404
+
+    assert models.Contact.objects.count() == 1
+
+
+def test_promote_checks_the_fields(client, user):
+    correspondent = _correspondent(user, "sam@example.org")
+
+    response = _promote(client, correspondent, emails=[{"value": "not-an-address"}])
+
+    assert response.status_code == 400
+    assert not models.Contact.objects.exists()
+    assert models.Correspondent.objects.exists()
+
+
+def test_cannot_promote_another_users(client, user):
+    correspondent = _correspondent(factories.UserFactory(), "sam@example.org")
+
+    assert _promote(client, correspondent).status_code == 404
+    assert client.post(f"{URL}not-a-uuid/promote/", {}).status_code == 404
+    assert not models.Contact.objects.exists()
 
 
 # Out of the address book
@@ -370,15 +565,16 @@ def test_a_merge_waits_for_a_report_of_the_address():
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_report_waits_for_a_merge_and_goes_to_the_contact():
+def test_a_report_during_a_save_merges_after_the_commit():
+    """The report does not wait for the save; the merge after it takes both."""
     user = factories.UserFactory()
     _correspondent(user, "sam@example.org")
 
     with transaction.atomic():
         sam = _contact(user, "sam@example.org")
         reported = _in_thread(lambda: _report(user, "sam@example.org"))
-        assert not reported.wait(0.5)
-    assert reported.wait(10)
+        assert reported.wait(10)
+        assert models.Correspondent.objects.exists()
 
     assert not models.Correspondent.objects.exists()
     interaction = models.Interaction.objects.get()
@@ -388,9 +584,10 @@ def test_a_report_waits_for_a_merge_and_goes_to_the_contact():
     models.User.objects.all().delete()
 
 
-def test_the_uid_of_a_merged_correspondent_matches_nothing(user):
+def test_the_uid_of_a_merged_correspondent_matches_nothing(user, committed):
     correspondent = _correspondent(user, "sam@example.org")
-    sam = _contact(user, "sam@example.org")
+    with committed():
+        sam = _contact(user, "sam@example.org")
 
     bumped = interactions.record(
         user, "share", [{"type": interactions.UID, "id": correspondent.pk}]
@@ -441,7 +638,7 @@ def test_two_events_bump_their_rows_in_the_same_order():
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_report_by_uid_waits_for_a_merge_and_matches_nothing():
+def test_a_report_by_uid_during_a_save_counts_on_the_contact():
     user = factories.UserFactory()
     correspondent = _correspondent(user, "sam@example.org")
 
@@ -452,12 +649,12 @@ def test_a_report_by_uid_waits_for_a_merge_and_matches_nothing():
                 user, "share", [{"type": interactions.UID, "id": correspondent.pk}]
             )
         )
-        assert not done.wait(0.5)
-    assert done.wait(10)
+        assert done.wait(10)
 
-    assert outcome == {"result": 0}
+    assert outcome == {"result": 1}
+    assert not models.Correspondent.objects.exists()
     interaction = models.Interaction.objects.get()
-    assert (interaction.contact, interaction.count) == (sam, 1)
+    assert (interaction.contact, interaction.count) == (sam, 2)
 
     models.Contact.objects.all().delete()
     models.User.objects.all().delete()
