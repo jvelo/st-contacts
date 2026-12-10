@@ -1544,7 +1544,7 @@ def test_well_known_needs_no_credentials():
     assert "WWW-Authenticate" not in dav(Client(), "PROPFIND", "/.well-known/carddav")
 
 
-def test_put_takes_the_other_contact_over(
+def test_put_takes_the_correspondent_over(
     auth, user, django_capture_on_commit_callbacks
 ):
     correspondent = correspondents.find(user, "ada@example.org", create=True)
@@ -1559,7 +1559,7 @@ def test_put_takes_the_other_contact_over(
     assert interaction.score == pytest.approx(2.0)
 
 
-def test_put_update_takes_the_other_contact_over(
+def test_put_update_takes_the_correspondent_over(
     auth, user, django_capture_on_commit_callbacks
 ):
     contact = factories.ContactFactory(owner=user, full_name="Old", emails=[])

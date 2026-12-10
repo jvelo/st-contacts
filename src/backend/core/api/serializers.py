@@ -800,11 +800,20 @@ class ConfigSerializer(serializers.Serializer):  # pylint: disable=abstract-meth
     theme_customization = serializers.DictField()
 
 
-class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable=abstract-method
-    """The body of a promotion of a correspondent (documentation only).
+@extend_schema_field(ContactSerializer)
+class _DeferredContactField(serializers.DictField):
+    """A contact as an object. Its fields are not checked here.
 
-    The view checks ``contact`` with ``ContactSerializer`` and the user's
-    context, so its labels are the user's.
+    The schema shows ``ContactSerializer``. The caller checks the fields
+    when it creates the contact.
+    """
+
+
+class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The body of a promotion of a correspondent.
+
+    It checks ``email`` and that ``contact`` is an object. The fields of
+    ``contact`` are checked only when the promotion creates a contact.
     """
 
     email = serializers.EmailField(
@@ -815,4 +824,4 @@ class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable
             "under that address."
         ),
     )
-    contact = ContactSerializer(help_text="The new contact (personal).")
+    contact = _DeferredContactField(help_text="The new contact (personal).")

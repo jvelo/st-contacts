@@ -121,7 +121,7 @@ def test_list_shows_only_the_users_own(client, user):
     assert client.get(URL).json()["results"] == []
 
 
-def test_delete_removes_the_other_contact_and_its_score(client, user):
+def test_delete_removes_the_correspondent_and_its_score(client, user):
     correspondent = _correspondent(user, "sam@example.org")
 
     assert client.delete(f"{URL}{correspondent.pk}/").status_code == 204
@@ -147,7 +147,7 @@ def test_no_other_write(client, user):
 # Reconciliation: a contact write covers the address
 
 
-def test_web_create_takes_the_other_contact_over(client, user, committed):
+def test_web_create_takes_the_correspondent_over(client, user, committed):
     _correspondent(user, "sam@example.org", score=3.0)
 
     with committed():
@@ -167,7 +167,7 @@ def test_web_create_takes_the_other_contact_over(client, user, committed):
     assert (interaction.score, interaction.count) == (pytest.approx(3.0), 1)
 
 
-def test_web_update_takes_the_other_contact_over(client, user, committed):
+def test_web_update_takes_the_correspondent_over(client, user, committed):
     sam = _contact(user, "old@example.org", full_name="Sam")
     _correspondent(user, "sam@example.org", score=2.0, days_ago=30)
     models.Interaction.record(user, contact=sam, weight=1.0)
@@ -187,7 +187,7 @@ def test_web_update_takes_the_other_contact_over(client, user, committed):
     assert interaction.count == 2
 
 
-def test_restore_takes_the_other_contact_over(client, user, committed):
+def test_restore_takes_the_correspondent_over(client, user, committed):
     sam = _contact(user, "sam@example.org", deleted_at=timezone.now())
     _correspondent(user, "sam@example.org")
 
@@ -281,7 +281,7 @@ def test_an_overlay_that_keeps_the_addresses_takes_the_correspondent(
     assert models.Interaction.objects.get().contact == parent
 
 
-def test_any_save_takes_the_other_contact_over(user, committed):
+def test_any_save_takes_the_correspondent_over(user, committed):
     """The Django admin, a shell or a script save through the model too."""
     _correspondent(user, "sam@example.org")
 
@@ -516,7 +516,7 @@ def test_promote_after_a_reconciliation_returns_the_contact_that_took_it(
     assert models.Interaction.objects.get().contact == shared
 
 
-def test_promote_of_a_deleted_other_contact_is_not_found(client, user):
+def test_promote_of_a_deleted_correspondent_is_not_found(client, user):
     """The user deleted the correspondent meanwhile: nothing is created."""
     correspondent = _correspondent(user, "sam@example.org")
     pk = correspondent.pk
@@ -548,12 +548,27 @@ def test_promote_needs_the_address_and_the_contact(client, user):
     correspondent = _correspondent(user, "sam@example.org")
     url = f"{URL}{correspondent.pk}/promote/"
 
-    assert client.post(url, {"contact": {}}, format="json").status_code == 400
-    assert client.post(url, {"email": "x"}, format="json").status_code == 400
-    assert (
-        client.post(url, {"email": "sam@example.org"}, format="json").status_code == 400
-    )
+    def errors(body):
+        response = client.post(url, body, format="json")
+        assert response.status_code == 400
+        return {error["attr"] for error in response.json()["errors"]}
+
+    assert errors({"contact": {}}) == {"email"}
+    assert errors({"email": "x", "contact": {}}) == {"email"}
+    assert errors({"email": "sam@example.org"}) == {"contact"}
+    assert errors({"email": "sam@example.org", "contact": "Sam"}) == {"contact"}
     assert models.Correspondent.objects.exists()
+
+
+def test_promote_into_a_contact_the_user_sees_ignores_the_form(client, user):
+    """The fields of the form are checked only when a contact is created."""
+    sam = _contact(user, "sam@example.org")
+    correspondent = _correspondent(user, "sam@example.org")
+
+    response = _promote(client, correspondent, emails="not a list")
+
+    assert response.status_code == 200, response.content
+    assert response.json()["id"] == str(sam.pk)
 
 
 def test_promote_checks_the_fields(client, user):
@@ -566,7 +581,7 @@ def test_promote_checks_the_fields(client, user):
     assert models.Correspondent.objects.exists()
 
 
-def test_cannot_promote_another_users_other_contact(client, user):
+def test_cannot_promote_another_users_correspondent(client, user):
     other = factories.UserFactory(organization=user.organization)
     correspondent = _correspondent(other, "sam@example.org")
 

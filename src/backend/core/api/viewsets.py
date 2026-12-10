@@ -24,7 +24,6 @@ from drf_spectacular.utils import (
 from rest_framework import exceptions as drf_exceptions
 from rest_framework import mixins, pagination, response, status, views, viewsets
 from rest_framework.decorators import action
-from rest_framework.fields import EmailField
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 
@@ -745,19 +744,11 @@ class CorrespondentViewSet(
             correspondent_id = uuid.UUID(str(pk))
         except ValueError as error:
             raise drf_exceptions.NotFound() from error
-        try:
-            address = EmailField(max_length=254).run_validation(
-                request.data.get("email")
-            )
-        except drf_exceptions.ValidationError as error:
-            raise drf_exceptions.ValidationError({"email": error.detail}) from error
-        contact_data = request.data.get("contact")
-        if not isinstance(contact_data, dict):
-            raise drf_exceptions.ValidationError(
-                {"contact": ["A contact is required."]}
-            )
+        body = serializers.PromoteCorrespondentSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        address = body.validated_data["email"]
         context = {**self.get_serializer_context(), "acting_user": request.user}
-        contact_data = {**contact_data, "is_org_contact": False}
+        contact_data = {**body.validated_data["contact"], "is_org_contact": False}
         serializer = serializers.ContactSerializer(data=contact_data, context=context)
 
         def create():

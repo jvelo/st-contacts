@@ -50,7 +50,7 @@ def _results(response):
 # Creation from interactions
 
 
-def test_an_unknown_address_becomes_an_other_contact(messages_api, user):
+def test_an_unknown_address_becomes_a_correspondent(messages_api, user):
     """An unknown address becomes a correspondent, with its score."""
     _send(messages_api, {"email": "Stranger@Example.org", "name": "Sam Stranger"})
 
@@ -75,7 +75,7 @@ def test_an_unknown_address_becomes_an_other_contact(messages_api, user):
     assert not models.Contact.objects.exists()
 
 
-def test_the_same_address_twice_is_one_other_contact(messages_api):
+def test_the_same_address_twice_is_one_correspondent(messages_api):
     """The same address reported twice is one correspondent, picked twice."""
     _send(messages_api, {"email": "sam@example.org"})
     _send(messages_api, {"email": "SAM@example.org"})
@@ -189,7 +189,7 @@ def test_a_uid_of_another_users_correspondent_is_ignored(api, user):
 # Search
 
 
-def test_the_search_returns_an_other_contact_with_the_flag(api, user):
+def test_the_search_returns_a_correspondent_with_the_flag(api, user):
     """The search returns a correspondent, flagged isCollected."""
     correspondent = _correspondent(
         user, "sam.stranger@example.org", name="Sam Stranger"
@@ -239,7 +239,7 @@ def _emails(api):
     return [card_email(card) for card in _results(api.get(SEARCH))]
 
 
-def test_a_contact_comes_before_an_other_contact_with_the_same_score(api, user):
+def test_a_contact_comes_before_a_correspondent_with_the_same_score(api, user):
     """The weight puts a contact first, before the names."""
     bob = contact(user, full_name="Zoe", emails=("zoe@example.org",))
     models.Interaction.record(user, contact=bob, weight=2.0)
@@ -248,7 +248,7 @@ def test_a_contact_comes_before_an_other_contact_with_the_same_score(api, user):
     assert _emails(api) == ["zoe@example.org", "amy@example.org"]
 
 
-def test_an_other_contact_with_more_than_twice_the_score_comes_first(api, user):
+def test_a_correspondent_with_more_than_twice_the_score_comes_first(api, user):
     """Half of 4.5 is more than 2."""
     bob = contact(user, full_name="Bob", emails=("bob@example.org",))
     models.Interaction.record(user, contact=bob, weight=2.0)
@@ -298,7 +298,7 @@ def test_a_promoted_contact_ranks_with_its_whole_score(
     assert _emails(api) == ["sam@example.org", "bob@example.org"]
 
 
-def test_a_query_matches_an_other_contact_by_name_or_address(api, user):
+def test_a_query_matches_a_correspondent_by_name_or_address(api, user):
     """A query matches a correspondent on its name or address."""
     _correspondent(user, "sam@example.org", name="Sam Stranger")
     _correspondent(user, "ann@stranger.example")
@@ -347,7 +347,7 @@ def test_the_schema_documents_the_flag():
 # Add as contact
 
 
-def test_add_as_contact_takes_the_other_contact_over(api, user):
+def test_add_as_contact_takes_the_correspondent_over(api, user):
     """ "Add as contact" moves the score and deletes the correspondent."""
     _correspondent(user, "sam@example.org", name="Sam", score=3.0)
 
