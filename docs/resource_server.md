@@ -280,9 +280,12 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   - Contacts keeps an address only one time for a user. It compares
     addresses in lower case: `Bob@example.org` and `bob@example.org` are
     the same address.
-  - When the user gets a contact with the address, a background task moves
-    the score to the contact. Then it removes the collected address. Until
-    the task runs, the search can show both. The task is best effort.
+  - The user can get a contact with the address: they add it to their
+    contacts, or a contact of the organization gets the address. Then the
+    collected address goes away, and the contact gets its score. This
+    occurs in the background, so it can take some time. In that time, the
+    search can suggest the same person two times: as a contact and as a
+    collected address.
   - A report and this move do not run at the same time, so no score is
     lost.
 
