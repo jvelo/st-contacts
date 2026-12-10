@@ -159,6 +159,12 @@ class ContactCardSerializer(_CardSerializer):
                 allow_blank=True,
                 help_text='"" or the directory the contact is synced from.',
             ),
+            "isOther": serializers.BooleanField(
+                help_text=(
+                    "In the user's other contacts: an address from their "
+                    "interactions, not in their address book."
+                )
+            ),
         }
 
 
@@ -255,20 +261,32 @@ class InteractionItemSerializer(serializers.Serializer):
 
     ``{"uid": …}`` for a card picked from the search, contact or group alike
     (their ids never collide); ``{"email": …}`` when the app only knows the
-    address: Contacts finds the contact or group behind it, if any.
+    address: Contacts finds the contact or group behind it, if any, or
+    keeps the address in the user's "Other contacts".
     """
 
     uid = serializers.CharField(
         required=False, help_text='A card uid ("urn:uuid:…") from the search.'
     )
     email = serializers.EmailField(required=False)
+    name = serializers.CharField(
+        required=False,
+        default="",
+        allow_blank=True,
+        max_length=255,
+        help_text="With email only: the name the app knows for the address.",
+    )
 
     def validate(self, attrs):
         """Exactly one of uid and email, as the interactions service's item."""
         if bool(attrs.get("uid")) == bool(attrs.get("email")):
             raise serializers.ValidationError("Give either a uid or an email.")
         if attrs.get("email"):
-            return {"type": interactions.EMAIL, "value": attrs["email"]}
+            return {
+                "type": interactions.EMAIL,
+                "value": attrs["email"],
+                "name": attrs["name"],
+            }
         try:
             row_id = uuid.UUID(jscontact.parse_uid(attrs["uid"]))
         except ValueError as exc:

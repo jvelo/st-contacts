@@ -16,6 +16,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.core import validators
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models.fields.json import KT
 from django.db.models.functions import Extract, Lower, Power, Upper
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -416,6 +417,24 @@ class ContactQuerySet(ScopedQuerySet):
         return super().delete()
 
 
+class ContactManager(models.Manager.from_queryset(ContactQuerySet)):
+    """The address book: every contact but the collected ones.
+
+    ``Contact.all_objects`` also holds the collected rows. Reverse relations
+    (the contacts of a label, the members of a group) use this manager too.
+    Joins, annotations and forward foreign keys do not: they see every row.
+    """
+
+    def get_queryset(self):
+        """The rows that are not collected."""
+        return super().get_queryset().filter(collected=False)
+
+
+def collected_address():
+    """The address of a collected row, as its unique index stores it."""
+    return KT("emails__0__value")
+
+
 class Contact(BaseModel):
     """A contact card.
 
@@ -433,6 +452,9 @@ class Contact(BaseModel):
     - **Overlays** (``overlay_of`` set, personal): a user's local
       field-level edits on top of a contact they cannot edit (see
       ``overlay_of``).
+    - **Collected rows** (``collected`` set, personal): an address the
+      user interacted with in another Suite app ("Other contacts"). They
+      are outside the address book: ``Contact.objects`` leaves them out.
 
     Multi-valued vCard properties (emails, phones, addresses, urls) are
     stored as JSONB lists of ``{"type": ..., "value": ...}`` objects, in
@@ -575,6 +597,13 @@ class Contact(BaseModel):
         help_text="Names of fields edited locally; others come from the parent.",
     )
 
+    # One address, stored normalized, and maybe a name. Search suggests the
+    # row; the address book, CardDAV, exports and imports do not see it.
+    collected = models.BooleanField(
+        default=False,
+        help_text="An address from interactions, outside the address book.",
+    )
+
     # Denormalized search fields, maintained in save().
     search_text = models.TextField(
         blank=True,
@@ -590,7 +619,8 @@ class Contact(BaseModel):
         help_text="Lowercased name used for alphabetical ordering.",
     )
 
-    objects = ContactQuerySet.as_manager()
+    objects = ContactManager()
+    all_objects = ContactQuerySet.as_manager()
 
     class Meta:
         db_table = "contacts_contact"
@@ -608,6 +638,23 @@ class Contact(BaseModel):
                 fields=["owner", "overlay_of"],
                 condition=models.Q(overlay_of__isnull=False),
                 name="unique_overlay_per_owner_parent",
+            ),
+            models.CheckConstraint(
+                name="collected_contact_is_one_personal_address",
+                condition=models.Q(collected=False)
+                | models.Q(
+                    scope=Scope.PERSONAL.value,
+                    source="",
+                    overlay_of__isnull=True,
+                    emails__0__isnull=False,
+                    emails__1__isnull=True,
+                ),
+            ),
+            models.UniqueConstraint(
+                "owner",
+                collected_address(),
+                condition=models.Q(collected=True),
+                name="unique_collected_address_per_owner",
             ),
         ]
         indexes = [
@@ -645,6 +692,16 @@ class Contact(BaseModel):
 
     def __str__(self):
         return self.display_name
+
+    def save(self, *args, **kwargs):
+        """Save the row, then absorb the collected rows it makes redundant."""
+        update_fields = kwargs.get("update_fields")
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if update_fields is None or {"emails", "deleted_at", "collected"} & set(
+                update_fields
+            ):
+                self.absorb_collected()
 
     @property
     def is_org_contact(self):
@@ -878,8 +935,38 @@ class Contact(BaseModel):
 
         if self.overlay_of_id is not None:
             self._validate_overlay()
+        if self.collected:
+            self.emails = [
+                {**item, "value": normalize_email(item["value"])}
+                for item in self.emails  # pylint: disable=not-an-iterable
+            ]
 
         self.search_text, self.sort_key = self.compute_search_fields()
+
+    def absorb_collected(self):
+        """Delete the collected rows that this contact makes redundant.
+
+        A collected row is redundant when its owner sees this live contact
+        under the same address. Its interactions move to the row that this
+        contact stands for (the parent of an overlay).
+        """
+        if self.collected or self.deleted_at is not None:
+            return
+        if not (addresses := self.email_values):
+            return
+        rows = (
+            Contact.all_objects.filter(
+                collected=True, organization_id=self.organization_id
+            )
+            .alias(address=collected_address())
+            .filter(address__in=addresses)
+        )
+        if self.scope == Scope.PERSONAL:
+            rows = rows.filter(owner_id=self.owner_id)
+        target = self.overlay_of or self
+        for row in rows:
+            Interaction.merge(row, target)
+            row.delete()
 
     def compute_search_fields(self):
         """Return ``(search_text, sort_key)`` from the merged card.
@@ -1516,6 +1603,32 @@ class Interaction(BaseModel):
         half_life = settings.INTERACTION_HALF_LIFE_DAYS * 86400
         elapsed = max((now - since).total_seconds(), 0)
         return score * 0.5 ** (elapsed / half_life)
+
+    @classmethod
+    def merge(cls, source, target):
+        """Move the interactions with contact *source* to contact *target*.
+
+        A user who has both keeps one row. The two scores, decayed to the
+        later interaction, add up.
+        """
+        for interaction in cls.objects.filter(contact=source):
+            existing = (
+                cls.objects.select_for_update()
+                .filter(user_id=interaction.user_id, contact=target)
+                .first()
+            )
+            if existing is None:
+                cls.objects.filter(pk=interaction.pk).update(contact=target)
+                continue
+            latest = max(existing.last_interaction_at, interaction.last_interaction_at)
+            cls.objects.filter(pk=existing.pk).update(
+                score=cls.decayed(existing.score, existing.last_interaction_at, latest)
+                + cls.decayed(
+                    interaction.score, interaction.last_interaction_at, latest
+                ),
+                count=existing.count + interaction.count,
+                last_interaction_at=latest,
+            )
 
     @classmethod
     def record(cls, user, *, contact=None, group=None, weight=1.0, now=None):  # pylint: disable=too-many-arguments

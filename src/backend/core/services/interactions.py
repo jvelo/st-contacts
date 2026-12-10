@@ -10,13 +10,19 @@ it from the search) or by email address (an app that only knows addresses,
 like Messages): ``resolve_email`` finds the row behind an address. A uid
 doesn't say whether it is a contact or a group, and doesn't need to: ids
 are random UUIDs, so one exists in at most one of the two tables.
+
+An address that matches nothing becomes a collected row ("Other contacts")
+for the kinds in ``OTHER_CONTACTS_KINDS``. Collected rows are contacts, so
+the next report of any kind finds them.
 """
 
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
 from core import models
+from core.enums import Scope
 from core.services import address_book, user_transactions
 
 CONTACT = "contact"
@@ -72,6 +78,46 @@ def resolve_email(user, address):
     )
 
 
+def _name(row, name):
+    """Give the collected *row* the *name*, when it has none yet."""
+    name = (name or "").strip()
+    if not name or row.full_name:
+        return
+    row.full_name = name
+    row.save()
+
+
+def collect(user, address, name=""):
+    """The collected row of *user* for *address*, created when missing.
+
+    Two reports at the same time make one row: the unique index refuses
+    the second insert, which then reads the first.
+    """
+    address = address.strip().lower()
+    rows = (
+        models.Contact.all_objects.filter(owner=user, collected=True)
+        .alias(address=models.collected_address())
+        .filter(address=address)
+    )
+    if (row := rows.first()) is None:
+        try:
+            with transaction.atomic():
+                row = models.Contact(
+                    owner=user,
+                    organization_id=user.organization_id,
+                    scope=Scope.PERSONAL,
+                    collected=True,
+                    emails=[{"type": "", "value": address}],
+                    created_by=user,
+                    updated_by=user,
+                )
+                row.save()
+        except IntegrityError:
+            row = rows.get()
+    _name(row, name)
+    return row
+
+
 def _visible(user, items):
     """The contacts and groups *items* name by uid that *user* can see.
 
@@ -79,7 +125,7 @@ def _visible(user, items):
     """
     ids = {item["id"] for item in items}
     contacts = (
-        models.Contact.objects.visible_to(user)
+        models.Contact.all_objects.visible_to(user)
         .filter(pk__in=ids, deleted_at__isnull=True)
         .select_related("overlay_of")
     )
@@ -103,11 +149,13 @@ def _item_key(item):
 def record(user, kind, items):
     """Record one event of *kind* between *user* and *items*.
 
-    Items the user can't see, and addresses matching nothing they know, are
-    ignored (but still count as people in the event); so is the user's own
-    address. A row named twice, by id or by address, counts once, on the
-    row its overlay covers. Returns how many rows were bumped. Serializes with
-    other reports and external contact additions for this user.
+    Items the user can't see are ignored (but still count as people in the
+    event); so is the user's own address. An address matching nothing they
+    know is collected for the kinds in ``OTHER_CONTACTS_KINDS``, and
+    ignored for the others. A row named twice, by id or by address, counts
+    once, on the row its overlay covers. Returns how many rows were bumped.
+    Serializes with other reports and external contact additions for this
+    user.
     """
     with user_transactions.serialize_for_user(user):
         return _record(user, kind, items)
@@ -126,7 +174,12 @@ def _record(user, kind, items):
         if is_own_address(user, key[1]):
             people -= 1  # the user themself (a copy to self)
             continue
-        if (row := resolve_email(user, item["value"])) is not None:
+        row = resolve_email(user, key[1])
+        if row is None and kind in settings.OTHER_CONTACTS_KINDS:
+            row = collect(user, key[1], item.get("name"))
+        elif isinstance(row, models.Contact) and row.collected:
+            _name(row, item.get("name"))
+        if row is not None:
             if _target(row) in targets:
                 people -= 1  # also named by id
             targets[_target(row)] = row

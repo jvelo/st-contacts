@@ -16,6 +16,8 @@ suggestions that you get in every La Suite app (Docs, Messages, Calendars, ...).
 - 🔎 People and group suggestions for the other apps, through an
   [external API](docs/resource_server.md) that uses the access token of
   the user
+- 📨 Other contacts: the addresses that you write to in the other apps.
+  The suggestions show them, but they stay out of your address book
 - 🔑 Read-only access to contacts and groups for services, through scoped
   [channel API keys](docs/channels.md)
 - 📇 [CardDAV](docs/carddav.md) read/write sync, so phones and desktop

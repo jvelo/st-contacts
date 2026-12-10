@@ -41,6 +41,7 @@ def test_an_unknown_address_becomes_a_personal_contact(api, user):
         "emails": {"e1": {"address": "bob.martin@example.org", "pref": 1}},
         "numerique.gouv.fr:isOrg": False,
         "numerique.gouv.fr:source": "",
+        "numerique.gouv.fr:isOther": False,
     }
 
 

@@ -123,13 +123,18 @@ class ContactAdmin(admin.ModelAdmin):
         "organization",
         "company",
         "source",
+        "collected",
         "deleted_at",
         "created_at",
     )
+    list_filter = ("collected",)
     list_select_related = ("owner", "organization", "overlay_of")
     search_fields = ("full_name", "given_name", "family_name", "search_text")
     raw_id_fields = ("owner", "organization", "overlay_of", "labels", "favorited_by")
     readonly_fields = ("search_text", "sort_key", "created_at", "updated_at")
+
+    def get_queryset(self, request):
+        return models.Contact.all_objects.all()
 
 
 class ContactGroupMembershipInline(admin.TabularInline):

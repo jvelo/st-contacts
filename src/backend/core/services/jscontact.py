@@ -126,6 +126,7 @@ def contact_card(contact):
         card[vendor("formOfAddress")] = form_of_address
     card[vendor("isOrg")] = contact.scope == Scope.ORGANIZATION
     card[vendor("source")] = contact.source
+    card[vendor("isOther")] = contact.collected
     return card
 
 

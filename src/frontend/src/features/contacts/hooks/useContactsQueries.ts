@@ -42,6 +42,11 @@ import {
   useChannelsDestroy,
   useChannelsList,
 } from "@/features/api/gen/channels/channels";
+import {
+  useOtherContactsDestroy,
+  useOtherContactsList,
+  useOtherContactsPromoteCreate,
+} from "@/features/api/gen/other-contacts/other-contacts";
 import type { ContactsListParams, ScopeEnum } from "@/features/api/gen/models";
 import { pollImportTask } from "../api";
 import type { ContactFilters } from "../types";
@@ -92,6 +97,13 @@ export const useContact = (id: string | undefined) => {
   return { ...query, contact: query.data?.data ?? null };
 };
 
+/** The user's other contacts, the most used first (one page). */
+export const useOtherContacts = () => {
+  const query = useOtherContactsList({ page_size: PAGE_SIZE });
+  const data = query.data?.data;
+  return { ...query, otherContacts: data?.results ?? [], count: data?.count ?? 0 };
+};
+
 export const useGroups = () => {
   const query = useGroupsList();
   return { ...query, groups: query.data?.data ?? [] };
@@ -116,6 +128,7 @@ const INVALIDATE_PREFIXES = [
   "/api/v1.0/groups/",
   "/api/v1.0/labels/",
   "/api/v1.0/channels/",
+  "/api/v1.0/other-contacts/",
 ];
 
 const useInvalidate = () => {
@@ -150,6 +163,10 @@ export const useForkContact = withInvalidation(useContactsForkCreate);
 export const useShareContact = withInvalidation(useContactsShareCreate);
 export const useFavoriteContact = withInvalidation(useContactsFavoriteCreate);
 export const useUnfavoriteContact = withInvalidation(useContactsFavoriteDestroy);
+
+export const useDeleteOtherContact = withInvalidation(useOtherContactsDestroy);
+/** Move an other contact into the address book, with the form's values. */
+export const usePromoteOtherContact = withInvalidation(useOtherContactsPromoteCreate);
 
 export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);

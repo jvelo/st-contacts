@@ -700,7 +700,10 @@ class ContactLabelViewSet(viewsets.ModelViewSet):
             .annotate(
                 contacts_count=Count(
                     "contacts",
-                    filter=Q(contacts__deleted_at__isnull=True),
+                    filter=Q(
+                        contacts__deleted_at__isnull=True,
+                        contacts__collected=False,
+                    ),
                 )
             )
             .order_by("name")

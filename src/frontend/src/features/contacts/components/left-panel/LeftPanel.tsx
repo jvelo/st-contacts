@@ -1,6 +1,6 @@
 /**
  * Sidebar: "Nouveau" menu, then the address book, groups and favorites
- * trees, then the trash.
+ * trees, then the other contacts and the trash.
  */
 
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useRouterState } from "@tanstack/react-router";
 import { Button, DropdownMenu } from "@gouvfr-lasuite/ui-components";
 import {
+  History,
   Plus,
   Shared,
   Star,
@@ -169,6 +170,13 @@ export const LeftPanel = () => {
       </nav>
 
       <nav className="sidebar__section" aria-label={t("contacts.nav.trash")}>
+        <SidebarItem
+          icon={<History />}
+          label={t("contacts.nav.otherContacts")}
+          link={{ to: "/other-contacts" }}
+          active={isAt("/other-contacts")}
+          onNavigate={onNavigate}
+        />
         <SidebarItem
           icon={<Trash />}
           label={t("contacts.nav.trash")}

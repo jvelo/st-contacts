@@ -149,8 +149,12 @@ def _origin_model(origin):
 
 @receiver(post_save, sender=Contact, dispatch_uid="carddav_contact_saved")
 def contact_saved(sender, instance, **kwargs):  # pylint: disable=unused-argument
-    """Record a create, an edit, a trashing or a restore: all are writes."""
-    record_change(instance)
+    """Record a create, an edit, a trashing or a restore: all are writes.
+
+    A collected row is in no address book, so it has no card to journal.
+    """
+    if not instance.collected:
+        record_change(instance)
 
 
 @receiver(post_delete, sender=Contact, dispatch_uid="carddav_contact_deleted")
@@ -163,7 +167,7 @@ def contact_deleted(sender, instance, origin=None, **kwargs):  # pylint: disable
     transaction is about to remove, so those cascades are skipped:
     ``origin`` names what the deletion was actually asked for.
     """
-    if _origin_model(origin) is not Contact:
+    if _origin_model(origin) is not Contact or instance.collected:
         return
     record_change(instance, removed=True)
 

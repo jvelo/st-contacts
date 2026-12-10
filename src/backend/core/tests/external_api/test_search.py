@@ -78,6 +78,7 @@ def test_contacts_and_groups_come_in_one_list(api, user):
                 },
                 "numerique.gouv.fr:isOrg": False,
                 "numerique.gouv.fr:source": "",
+                "numerique.gouv.fr:isOther": False,
             },
             {
                 "@type": "Card",
