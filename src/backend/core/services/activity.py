@@ -1,4 +1,4 @@
-"""Transactions shared by external interaction reports and contact additions."""
+"""One transaction at a time per user, with stale-user rejection."""
 
 from contextlib import contextmanager
 
@@ -10,7 +10,7 @@ from core import models
 
 @contextmanager
 def serialize_for_user(user):
-    """Serialize reports and external contact additions for one user.
+    """Lock the user row to serialize transactions and refuse a stale user.
 
     Call before resolving addresses or locking interaction rows. The user
     row is the shared lock; NO KEY UPDATE lets unrelated writes refer to
@@ -21,8 +21,8 @@ def serialize_for_user(user):
     taking those locks. A deleted, inactive or moved user is refused before
     any activity is written.
 
-    Ordinary contact writes, imports and admin actions do not use this lock;
-    it does not deduplicate against those concurrent writes.
+    Serialization applies only to transactions that acquire this lock;
+    writes that do not acquire it can run concurrently.
     """
     with transaction.atomic():
         current = (
