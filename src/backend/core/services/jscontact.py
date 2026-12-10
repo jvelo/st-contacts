@@ -129,14 +129,14 @@ def contact_card(contact):
     return card
 
 
-def handle_card(handle):
-    """*handle* (an other contact) as a JSContact card of an individual.
+def correspondent_card(correspondent):
+    """*correspondent* (an other contact) as a JSContact card of an individual.
 
     ``isOther`` tells it apart from a contact.
     """
-    card = _card(handle.pk, INDIVIDUAL)
-    card["name"] = {"full": handle.display_name}
-    card["emails"] = {"e1": {"address": handle.value, "pref": 1}}
+    card = _card(correspondent.pk, INDIVIDUAL)
+    card["name"] = {"full": correspondent.display_name}
+    card["emails"] = {"e1": {"address": correspondent.value, "pref": 1}}
     card[vendor("isOrg")] = False
     card[vendor("source")] = ""
     card[vendor("isOther")] = True

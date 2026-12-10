@@ -201,8 +201,8 @@ def card(kind, row):
     """One search result, as a card."""
     if kind == search_service.CONTACT:
         return jscontact.contact_card(row)
-    if kind == search_service.HANDLE:
-        return jscontact.handle_card(row)
+    if kind == search_service.CORRESPONDENT:
+        return jscontact.correspondent_card(row)
     return jscontact.group_card(row)
 
 

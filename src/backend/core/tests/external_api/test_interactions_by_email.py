@@ -38,7 +38,7 @@ def test_an_unknown_address_received_is_ignored(messages_api):
 
     assert not models.Interaction.objects.exists()
     assert not models.Contact.objects.exists()
-    assert not models.CollectedHandle.objects.exists()
+    assert not models.Correspondent.objects.exists()
 
 
 def test_the_users_own_address_is_ignored(messages_api, user):

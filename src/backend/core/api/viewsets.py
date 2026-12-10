@@ -688,7 +688,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         parameters=[OpenApiParameter("q", str, description="Search name and email.")]
     )
 )
-class HandleViewSet(
+class CorrespondentViewSet(
     mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
 ):
     """The user's other contacts: addresses they interacted with in other apps.
@@ -698,20 +698,20 @@ class HandleViewSet(
     the other contact then goes away.
     """
 
-    queryset = models.CollectedHandle.objects.none()
-    serializer_class = serializers.HandleSerializer
+    queryset = models.Correspondent.objects.none()
+    serializer_class = serializers.CorrespondentSerializer
     permission_classes = [permissions.IsEntitledToAccess]
     pagination_class = Pagination
 
     def get_queryset(self):
         rank = (
-            models.Interaction.objects.filter(handle=OuterRef("pk"))
+            models.Interaction.objects.filter(correspondent=OuterRef("pk"))
             .with_rank()
             .values("rank")[:1]
         )
-        queryset = models.CollectedHandle.objects.filter(
-            user=self.request.user
-        ).annotate(rank=Coalesce(Subquery(rank), Value(0.0)))
+        queryset = models.Correspondent.objects.filter(user=self.request.user).annotate(
+            rank=Coalesce(Subquery(rank), Value(0.0))
+        )
         if query := Query.parse(self.request.query_params.get("q", "")):
             queryset = queryset.filter(query.anywhere())
         return queryset.order_by(F("rank").desc(), "sort_key", "pk")

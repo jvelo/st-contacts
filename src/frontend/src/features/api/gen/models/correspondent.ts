@@ -7,7 +7,7 @@
 /**
  * Serialize an other contact: an address the user interacted with.
  */
-export interface Handle {
+export interface Correspondent {
   /** primary key for the record as UUID */
   readonly id: string;
   readonly name: string;

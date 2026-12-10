@@ -130,13 +130,13 @@ def _typed_values():
     )
 
 
-class HandleSerializer(serializers.ModelSerializer):
+class CorrespondentSerializer(serializers.ModelSerializer):
     """Serialize an other contact: an address the user interacted with."""
 
     email = serializers.CharField(source="value", read_only=True)
 
     class Meta:
-        model = models.CollectedHandle
+        model = models.Correspondent
         fields = ["id", "name", "email"]
         read_only_fields = fields
 

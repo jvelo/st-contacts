@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='CollectedHandle',
+            name='Correspondent',
             fields=[
                 ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='primary key for the record as UUID', primary_key=True, serialize=False, verbose_name='id')),
                 ('created_at', models.DateTimeField(auto_now_add=True, help_text='date and time at which a record was created', verbose_name='created on')),
@@ -26,9 +26,9 @@ class Migration(migrations.Migration):
                 ('sort_key', models.CharField(blank=True, editable=False, max_length=255)),
             ],
             options={
-                'verbose_name': 'collected handle',
-                'verbose_name_plural': 'collected handles',
-                'db_table': 'contacts_collected_handle',
+                'verbose_name': 'correspondent',
+                'verbose_name_plural': 'correspondents',
+                'db_table': 'contacts_correspondent',
             },
         ),
         migrations.RemoveConstraint(
@@ -36,25 +36,25 @@ class Migration(migrations.Migration):
             name='interaction_one_target',
         ),
         migrations.AddField(
-            model_name='collectedhandle',
+            model_name='correspondent',
             name='user',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='handles', to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='correspondents', to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name='interaction',
-            name='handle',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='interactions', to='core.collectedhandle'),
+            name='correspondent',
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='interactions', to='core.correspondent'),
         ),
         migrations.AddConstraint(
             model_name='interaction',
-            constraint=models.CheckConstraint(condition=models.Q(models.Q(('contact__isnull', False), ('group__isnull', True), ('handle__isnull', True)), models.Q(('contact__isnull', True), ('group__isnull', False), ('handle__isnull', True)), models.Q(('contact__isnull', True), ('group__isnull', True), ('handle__isnull', False)), _connector='OR'), name='interaction_one_target'),
+            constraint=models.CheckConstraint(condition=models.Q(models.Q(('contact__isnull', False), ('correspondent__isnull', True), ('group__isnull', True)), models.Q(('contact__isnull', True), ('correspondent__isnull', True), ('group__isnull', False)), models.Q(('contact__isnull', True), ('correspondent__isnull', False), ('group__isnull', True)), _connector='OR'), name='interaction_one_target'),
         ),
         migrations.AddConstraint(
             model_name='interaction',
-            constraint=models.UniqueConstraint(condition=models.Q(('handle__isnull', False)), fields=('user', 'handle'), name='unique_interaction_user_handle'),
+            constraint=models.UniqueConstraint(condition=models.Q(('correspondent__isnull', False)), fields=('user', 'correspondent'), name='unique_interaction_user_correspondent'),
         ),
         migrations.AddConstraint(
-            model_name='collectedhandle',
-            constraint=models.UniqueConstraint(fields=('value', 'kind', 'user'), name='unique_handle_value_kind_user'),
+            model_name='correspondent',
+            constraint=models.UniqueConstraint(fields=('value', 'kind', 'user'), name='unique_correspondent_value_kind_user'),
         ),
     ]

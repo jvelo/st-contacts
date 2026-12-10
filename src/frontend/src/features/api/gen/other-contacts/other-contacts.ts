@@ -19,7 +19,7 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { OtherContactsListParams, PaginatedHandleList } from "../models";
+import type { OtherContactsListParams, PaginatedCorrespondentList } from "../models";
 
 import { fetchAPI } from "../../fetch-api";
 import type { ErrorType } from "../../fetch-api";
@@ -42,7 +42,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 export type otherContactsListResponse200 = {
-  data: PaginatedHandleList;
+  data: PaginatedCorrespondentList;
   status: 200;
 };
 

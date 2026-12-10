@@ -1670,7 +1670,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PaginatedHandleList"
+                                    "$ref": "#/components/schemas/PaginatedCorrespondentList"
                                 }
                             }
                         },
@@ -2801,6 +2801,31 @@
                     }
                 }
             },
+            "Correspondent": {
+                "type": "object",
+                "description": "Serialize an other contact: an address the user interacted with.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "description": "primary key for the record as UUID"
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "email": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "email",
+                    "id",
+                    "name"
+                ]
+            },
             "FileUploadRequest": {
                 "type": "object",
                 "description": "Multipart payload of import endpoints.",
@@ -2842,31 +2867,6 @@
                 },
                 "required": [
                     "contact_id"
-                ]
-            },
-            "Handle": {
-                "type": "object",
-                "description": "Serialize an other contact: an address the user interacted with.",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid",
-                        "readOnly": true,
-                        "description": "primary key for the record as UUID"
-                    },
-                    "name": {
-                        "type": "string",
-                        "readOnly": true
-                    },
-                    "email": {
-                        "type": "string",
-                        "readOnly": true
-                    }
-                },
-                "required": [
-                    "email",
-                    "id",
-                    "name"
                 ]
             },
             "ImportErrorDetail": {
@@ -3031,7 +3031,7 @@
                     }
                 }
             },
-            "PaginatedHandleList": {
+            "PaginatedCorrespondentList": {
                 "type": "object",
                 "required": [
                     "count",
@@ -3057,7 +3057,7 @@
                     "results": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/Handle"
+                            "$ref": "#/components/schemas/Correspondent"
                         }
                     }
                 }

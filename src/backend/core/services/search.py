@@ -29,7 +29,7 @@ numbers, not the job title, notes or addresses
 (``core.utils.build_search_text``). So "mai" also finds everyone whose
 company is "Mairie de Brigny".
 
-The user's other contacts (``core.models.CollectedHandle``: addresses they
+The user's other contacts (``core.models.Correspondent``: addresses they
 interacted with but have no contact for) are individuals too: they join
 the contacts in every queue but the favorites, matched on their name and
 address.
@@ -48,7 +48,7 @@ from core.utils import fold
 
 CONTACT = "contact"
 GROUP = "group"
-HANDLE = "handle"
+CORRESPONDENT = "correspondent"
 KINDS = (CONTACT, GROUP)
 
 # Interactions considered for ranking, most recent first. A pick older
@@ -176,9 +176,9 @@ def group_book(user):
     return models.ContactGroup.objects.visible_to(user).only(*GROUP_FIELDS)
 
 
-def handle_book(user):
+def correspondent_book(user):
     """The user's other contacts."""
-    return models.CollectedHandle.objects.filter(user=user)
+    return models.Correspondent.objects.filter(user=user)
 
 
 def with_members_count(groups, user):
@@ -218,7 +218,7 @@ class _Search:
         self.kinds = kinds
         self.limit = limit
         self.results = []  # (kind, row), in order
-        self.taken = {CONTACT: set(), GROUP: set(), HANDLE: set()}
+        self.taken = {CONTACT: set(), GROUP: set(), CORRESPONDENT: set()}
         self.own_email = models.normalize_email(user.email)
 
     @property
@@ -266,12 +266,13 @@ class _Search:
                 rows += [
                     (CONTACT, row) for row in matches.order_by("sort_key", "pk")[:size]
                 ]
-            if (condition := condition_for(HANDLE)) is not None:
+            if (condition := condition_for(CORRESPONDENT)) is not None:
                 matches = self._untaken(
-                    handle_book(self.user).filter(condition), HANDLE
+                    correspondent_book(self.user).filter(condition), CORRESPONDENT
                 )
                 rows += [
-                    (HANDLE, row) for row in matches.order_by("sort_key", "pk")[:size]
+                    (CORRESPONDENT, row)
+                    for row in matches.order_by("sort_key", "pk")[:size]
                 ]
         if GROUP in self.kinds:
             groups = self._untaken(group_book(self.user), GROUP)
@@ -334,8 +335,8 @@ class _Search:
             )
             rows += ranked_rows(organization, CONTACT, OuterRef("pk"))
             rows += ranked_rows(
-                handle_book(self.user),
-                HANDLE,
+                correspondent_book(self.user),
+                CORRESPONDENT,
                 OuterRef("pk"),
                 weight=settings.OTHER_CONTACTS_RANK_WEIGHT,
             )
@@ -377,7 +378,7 @@ class _Search:
             return
 
         def condition(kind):
-            if kind == HANDLE:
+            if kind == CORRESPONDENT:
                 return None  # an other contact has no star
             ids = starred[kind]
             if kind == CONTACT:
@@ -422,7 +423,7 @@ class _Search:
 def search(user, text="", *, kinds=KINDS, limit=10):
     """The contacts and groups suggested to *user* for *text*, in order.
 
-    Returns ``(kind, row)`` pairs; the kind of an other contact is HANDLE,
+    Returns ``(kind, row)`` pairs; the kind of an other contact is CORRESPONDENT,
     and groups carry ``members_count``. An empty
     *text* returns only what the user interacted with, by rank: the "people
     you share with" list a share modal shows when it opens.

@@ -234,19 +234,19 @@ def normalize_email(value):
 
 
 def lock_addresses(kind, values):
-    """Lock the handle addresses *values* of *kind* until the transaction ends.
+    """Lock the correspondent addresses *values* of *kind* until the transaction ends.
 
-    The transactions that create, bump or merge the handle of an address
+    The transactions that create, bump or merge the correspondent of an address
     take this lock, so they run one after the other: no score is lost or
     counted twice. The lock is on the address, not on a row, so it also
-    covers a handle that does not exist yet. Sorted, so two transactions
+    covers a correspondent that does not exist yet. Sorted, so two transactions
     cannot wait for each other.
     """
     with connection.cursor() as cursor:
         for value in sorted(set(values)):
             cursor.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                [f"handle:{kind}:{value}"],
+                [f"correspondent:{kind}:{value}"],
             )
 
 
@@ -665,12 +665,12 @@ class Contact(BaseModel):
         return self.display_name
 
     def save(self, *args, **kwargs):
-        """Save the row, then merge into it the handles of its addresses."""
+        """Save the row, then merge into it the correspondents of its addresses."""
         update_fields = kwargs.get("update_fields")
         with transaction.atomic():
             super().save(*args, **kwargs)
             if update_fields is None or {"emails", "deleted_at"} & set(update_fields):
-                CollectedHandle.absorb([self])
+                Correspondent.absorb([self])
 
     @property
     def is_org_contact(self):
@@ -1444,13 +1444,13 @@ class Channel(BaseModel):
         Channel.objects.filter(pk=self.pk).update(last_used_at=now)
 
 
-class HandleKind(models.TextChoices):
-    """What a handle's value is."""
+class CorrespondentKind(models.TextChoices):
+    """What a correspondent's value is."""
 
     EMAIL = "email", "Email"
 
 
-class CollectedHandle(BaseModel):
+class Correspondent(BaseModel):
     """An address a user interacted with that is not in their contacts.
 
     The "Other contacts" of the user: other Suite apps report interactions
@@ -1461,9 +1461,13 @@ class CollectedHandle(BaseModel):
     ``Contact.save``).
     """
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="handles")
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="correspondents"
+    )
     kind = models.CharField(
-        max_length=16, choices=HandleKind.choices, default=HandleKind.EMAIL
+        max_length=16,
+        choices=CorrespondentKind.choices,
+        default=CorrespondentKind.EMAIL,
     )
     value = models.CharField(
         max_length=254, help_text="Normalized: an email address is lowercase."
@@ -1473,13 +1477,14 @@ class CollectedHandle(BaseModel):
     sort_key = models.CharField(max_length=255, blank=True, editable=False)
 
     class Meta:
-        db_table = "contacts_collected_handle"
-        verbose_name = "collected handle"
-        verbose_name_plural = "collected handles"
+        db_table = "contacts_correspondent"
+        verbose_name = "correspondent"
+        verbose_name_plural = "correspondents"
         constraints = [
-            # Value first: also finds the handles of an address, any user.
+            # Value first: also finds the correspondents of an address, any user.
             models.UniqueConstraint(
-                fields=["value", "kind", "user"], name="unique_handle_value_kind_user"
+                fields=["value", "kind", "user"],
+                name="unique_correspondent_value_kind_user",
             ),
         ]
 
@@ -1505,12 +1510,12 @@ class CollectedHandle(BaseModel):
 
     @classmethod
     def absorb(cls, contacts):
-        """Merge into *contacts* the handles of their addresses, then delete them.
+        """Merge into *contacts* the correspondents of their addresses, then delete them.
 
-        A handle merges into a contact when its user sees the contact and the
-        contact has the handle's address. Its score and count go to the
+        A correspondent merges into a contact when its user sees the contact and the
+        contact has the correspondent's address. Its score and count go to the
         contact's interaction (``Interaction.add``). Trashed contacts take
-        nothing. Returns how many handles were merged.
+        nothing. Returns how many correspondents were merged.
         """
         with transaction.atomic():
             return cls._absorb(contacts)
@@ -1530,39 +1535,41 @@ class CollectedHandle(BaseModel):
                 organizations.add(contact.organization_id)
         if not by_address:
             return 0
-        lock_addresses(HandleKind.EMAIL, by_address)
-        handles = (
+        lock_addresses(CorrespondentKind.EMAIL, by_address)
+        correspondents = (
             cls.objects.filter(
                 models.Q(user_id__in=owners)
                 | models.Q(user__organization_id__in=organizations),
-                kind=HandleKind.EMAIL,
+                kind=CorrespondentKind.EMAIL,
                 value__in=by_address,
             )
             .select_related("user")
             .prefetch_related("interactions")
         )
-        overlays = _overlays(contacts, {handle.user_id for handle in handles})
+        overlays = _overlays(
+            contacts, {correspondent.user_id for correspondent in correspondents}
+        )
         merged = 0
-        for handle in handles:
+        for correspondent in correspondents:
             target = next(
                 (
                     contact
-                    for contact in by_address[handle.value]
-                    if _takes(handle, contact, overlays)
+                    for contact in by_address[correspondent.value]
+                    if _takes(correspondent, contact, overlays)
                 ),
                 None,
             )
             if target is None:
                 continue
-            for interaction in handle.interactions.all():
+            for interaction in correspondent.interactions.all():
                 Interaction.add(
-                    handle.user,
+                    correspondent.user,
                     contact=target,
                     weight=interaction.score,
                     count=interaction.count,
                     at=interaction.last_interaction_at,
                 )
-            handle.delete()
+            correspondent.delete()
             merged += 1
         return merged
 
@@ -1583,13 +1590,13 @@ def _overlays(contacts, user_ids):
     return overlays
 
 
-def _takes(handle, contact, overlays):
-    """Whether *contact* takes *handle*: its user sees the contact at its address.
+def _takes(correspondent, contact, overlays):
+    """Whether *contact* takes *correspondent*: its user sees the contact at its address.
 
     A user with an overlay of the contact sees the overlay. A trashed overlay
     takes nothing.
     """
-    user = handle.user
+    user = correspondent.user
     if contact.scope == Scope.PERSONAL:
         if contact.owner_id != user.pk:
             return False
@@ -1598,7 +1605,7 @@ def _takes(handle, contact, overlays):
     overlay = overlays.get((user.pk, contact.pk))
     if overlay is None:
         return True
-    return overlay.deleted_at is None and handle.value in overlay.email_values
+    return overlay.deleted_at is None and correspondent.value in overlay.email_values
 
 
 class InteractionQuerySet(models.QuerySet):
@@ -1623,7 +1630,7 @@ class InteractionQuerySet(models.QuerySet):
 
 
 class Interaction(BaseModel):
-    """How often, and how recently, a user interacted with a contact, group or handle.
+    """How often, and how recently, a user interacted with a contact, group or correspondent.
 
     Feeds the ranking of the people and groups suggested to other Suite
     apps (``/external_api/v1.0/search/``). An interaction is a share, an
@@ -1655,8 +1662,8 @@ class Interaction(BaseModel):
         blank=True,
         related_name="interactions",
     )
-    handle = models.ForeignKey(
-        CollectedHandle,
+    correspondent = models.ForeignKey(
+        Correspondent,
         on_delete=models.CASCADE,
         null=True,
         blank=True,
@@ -1679,13 +1686,19 @@ class Interaction(BaseModel):
                 name="interaction_one_target",
                 condition=(
                     models.Q(
-                        contact__isnull=False, group__isnull=True, handle__isnull=True
+                        contact__isnull=False,
+                        group__isnull=True,
+                        correspondent__isnull=True,
                     )
                     | models.Q(
-                        contact__isnull=True, group__isnull=False, handle__isnull=True
+                        contact__isnull=True,
+                        group__isnull=False,
+                        correspondent__isnull=True,
                     )
                     | models.Q(
-                        contact__isnull=True, group__isnull=True, handle__isnull=False
+                        contact__isnull=True,
+                        group__isnull=True,
+                        correspondent__isnull=False,
                     )
                 ),
             ),
@@ -1700,9 +1713,9 @@ class Interaction(BaseModel):
                 name="unique_interaction_user_group",
             ),
             models.UniqueConstraint(
-                fields=["user", "handle"],
-                condition=models.Q(handle__isnull=False),
-                name="unique_interaction_user_handle",
+                fields=["user", "correspondent"],
+                condition=models.Q(correspondent__isnull=False),
+                name="unique_interaction_user_correspondent",
             ),
         ]
         indexes = [
@@ -1710,7 +1723,7 @@ class Interaction(BaseModel):
         ]
 
     def __str__(self):
-        target = self.contact_id or self.group_id or self.handle_id
+        target = self.contact_id or self.group_id or self.correspondent_id
         return f"{self.user_id} → {target} ({self.count})"
 
     @staticmethod
@@ -1724,7 +1737,7 @@ class Interaction(BaseModel):
     def record(cls, user, *, weight=1.0, now=None, **target):
         """Count one interaction of *user* with *target*.
 
-        *target* is one of ``contact``, ``group`` and ``handle``. *weight*
+        *target* is one of ``contact``, ``group`` and ``correspondent``. *weight*
         is what it adds to the score (see INTERACTION_KINDS).
         """
         cls.add(user, weight=weight, count=1, at=now or timezone.now(), **target)
@@ -1733,10 +1746,10 @@ class Interaction(BaseModel):
     def add(cls, user, *, weight, count, at, **target):
         """Add *count* picks, worth *weight* at *at*, to the row of *target*.
 
-        *target* is one of ``contact``, ``group`` and ``handle``. A contact
+        *target* is one of ``contact``, ``group`` and ``correspondent``. A contact
         overlay counts on the row it overlays. Both scores are decayed to
         the later of the two dates, then summed: adding a whole other score
-        (a handle's, when it becomes a contact) gives the same rank as if
+        (a correspondent's, when it becomes a contact) gives the same rank as if
         its picks had been made on this row. The row is locked while it is
         bumped, so two interactions landing at the same time both count.
         """

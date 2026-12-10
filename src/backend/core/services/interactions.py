@@ -5,15 +5,15 @@ share, a message, an invitation) and its items are the people or groups in
 it: past ``INTERACTION_MASS_THRESHOLD`` of them, each one weighs less, since
 a message to 200 people says little about any of them.
 
-An item names a contact, group or handle by the uid of its card (an app
+An item names a contact, group or correspondent by the uid of its card (an app
 that picked it from the search) or by email address (an app that only
 knows addresses, like Messages): ``resolve_email`` finds the row behind an
 address. A uid doesn't say which table it is in, and doesn't need to: ids
 are random UUIDs, so one exists in at most one of them.
 
 An address that matches no contact or group goes to the user's other
-contacts (``core.services.handles``): a handle is created for the kinds in
-``OTHER_CONTACTS_KINDS``, and an existing handle counts for every kind.
+contacts (``core.services.correspondents``): a correspondent is created for the kinds in
+``OTHER_CONTACTS_KINDS``, and an existing correspondent counts for every kind.
 """
 
 from django.conf import settings
@@ -21,11 +21,11 @@ from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
 from core import models
-from core.services import address_book, handles, user_transactions
+from core.services import address_book, correspondents, user_transactions
 
 CONTACT = "contact"
 GROUP = "group"
-HANDLE = "handle"
+CORRESPONDENT = "correspondent"
 UID = "uid"
 EMAIL = "email"
 ITEM_TYPES = (UID, EMAIL)
@@ -78,7 +78,7 @@ def resolve_email(user, address):
 
 
 def _visible(user, items):
-    """The contacts, groups and handles *items* name by uid that *user* sees.
+    """The contacts, groups and correspondents *items* name by uid that *user* sees.
 
     Each uid is looked up in every table: it matches in at most one.
     """
@@ -89,16 +89,16 @@ def _visible(user, items):
         .select_related("overlay_of")
     )
     groups = models.ContactGroup.objects.visible_to(user).filter(pk__in=ids)
-    own_handles = models.CollectedHandle.objects.filter(user=user, pk__in=ids)
-    return [*contacts, *groups, *own_handles]
+    own_correspondents = models.Correspondent.objects.filter(user=user, pk__in=ids)
+    return [*contacts, *groups, *own_correspondents]
 
 
 def _target(row):
     """The key the score of *row* is stored under: a contact's canonical row."""
     if isinstance(row, models.ContactGroup):
         return (GROUP, row.pk)
-    if isinstance(row, models.CollectedHandle):
-        return (HANDLE, row.pk)
+    if isinstance(row, models.Correspondent):
+        return (CORRESPONDENT, row.pk)
     return (CONTACT, row.overlay_of_id or row.pk)
 
 
@@ -113,12 +113,12 @@ def record(user, kind, items):
 
     Items the user can't see are ignored (but still count as people in the
     event); so is the user's own address. An address matching no contact
-    or group counts on the user's handle for it (see the module's
+    or group counts on the user's correspondent for it (see the module's
     docstring); without one, it is ignored too. A row named twice, by id
     or by address, counts once, on the row its overlay covers. Returns how
     many rows were bumped. Serializes with other reports and external
     contact additions for this user. The event holds the locks of its
-    addresses and of the handles it names by uid (``models.lock_addresses``)
+    addresses and of the correspondents it names by uid (``models.lock_addresses``)
     until it is recorded. It bumps its rows in a fixed order, so two events
     cannot wait for each other.
     """
@@ -126,10 +126,12 @@ def record(user, kind, items):
         return _record(user, kind, items)
 
 
-def _handle_addresses(user, items):
-    """The addresses of the handles of *user* that *items* name by uid."""
-    return models.CollectedHandle.objects.filter(
-        user=user, kind=models.HandleKind.EMAIL, pk__in={item["id"] for item in items}
+def _correspondent_addresses(user, items):
+    """The addresses of the correspondents of *user* that *items* name by uid."""
+    return models.Correspondent.objects.filter(
+        user=user,
+        kind=models.CorrespondentKind.EMAIL,
+        pk__in={item["id"] for item in items},
     ).values_list("value", flat=True)
 
 
@@ -137,13 +139,13 @@ def _record(user, kind, items):
     unique = {_item_key(item): item for item in items}
     by_uid = [item for item in unique.values() if item["type"] != EMAIL]
     models.lock_addresses(
-        models.HandleKind.EMAIL,
+        models.CorrespondentKind.EMAIL,
         [
             *(key[1] for key in unique if key[0] == EMAIL),
-            *_handle_addresses(user, by_uid),
+            *_correspondent_addresses(user, by_uid),
         ],
     )
-    # Loaded after the locks: a handle merged in the meantime is gone.
+    # Loaded after the locks: a correspondent merged in the meantime is gone.
     rows = _visible(user, by_uid)
     targets = {_target(row): row for row in rows}
     create = kind in settings.OTHER_CONTACTS_KINDS
@@ -154,7 +156,7 @@ def _record(user, kind, items):
         if is_own_address(user, key[1]):
             people -= 1  # the user themself (a copy to self)
             continue
-        row = resolve_email(user, item["value"]) or handles.find(
+        row = resolve_email(user, item["value"]) or correspondents.find(
             user, key[1], name=item.get("name", ""), create=create
         )
         if row is not None:

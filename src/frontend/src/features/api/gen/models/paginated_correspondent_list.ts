@@ -3,13 +3,13 @@
  * contacts API
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
-import type { Handle } from "./handle";
+import type { Correspondent } from "./correspondent";
 
-export interface PaginatedHandleList {
+export interface PaginatedCorrespondentList {
   count: number;
   /** @nullable */
   next?: string | null;
   /** @nullable */
   previous?: string | null;
-  results: Handle[];
+  results: Correspondent[];
 }
