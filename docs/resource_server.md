@@ -253,10 +253,11 @@ happened**, so the ranking reflects real shares and messages, not clicks.
 - **Items by uid**: for an app whose user picked from `GET /search/`; send
   the card's `uid` back as is. Contacts, groups and collected addresses alike:
   their ids are random UUIDs, so a uid matches at most one of them.
-  The uid of a collected address identifies the suggestion as it is now, not
-  a person. When the address becomes a contact, that uid matches nothing.
-  So for a card with `numerique.gouv.fr:isCollected`, send its address
-  (`email`, and `name`) instead. An app never needs to keep that uid.
+  The uid of a card with `numerique.gouv.fr:isCollected` is valid only
+  while the address is collected. When the address becomes a contact, that
+  uid matches nothing. Use it to tell the results apart. To report an
+  interaction, send the address (`email`, and `name`): it still counts
+  after the address becomes a contact. Do not store that uid.
 - **Items by address** (`email`): for an app that only knows addresses
   (Messages, Calendars). Contacts finds the row behind it: a contact the user
   sees with that address, their own cards before the organization's, then a
