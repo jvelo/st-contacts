@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from core import models
 from core.utils import fold
 
-# Cards of one book that share the searched address, checked in Python.
+# Maximum candidates per book to check for an exact effective email match.
 MAX_CANDIDATES = 20
 
 
