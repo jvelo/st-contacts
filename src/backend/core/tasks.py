@@ -3,7 +3,6 @@
 # pylint: disable=import-outside-toplevel
 
 import logging
-from functools import partial
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -445,14 +444,17 @@ def reconcile_correspondents_later(*, contact_id=None, user_id=None):
 
     It runs after the commit. For *contact_id*, or for every other contact
     of *user_id* when no contact is given (see ``reconcile_correspondents_task``).
+    The merge is best effort: a failure to queue it (the broker is down) is
+    logged, and the write goes on.
     """
-    transaction.on_commit(
-        partial(
-            reconcile_correspondents_task.send,
+
+    def queue():
+        reconcile_correspondents_task.send(
             contact_id=str(contact_id) if contact_id else None,
             user_id=str(user_id) if user_id else None,
         )
-    )
+
+    transaction.on_commit(queue, robust=True)
 
 
 @register_task(queue="default", store_results=False)

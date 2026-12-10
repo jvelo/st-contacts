@@ -22,7 +22,9 @@ from core import factories, models
 from core.authentication.backends import resolve_organization
 from core.enums import Scope
 from core.services import correspondents, interactions
-from core.tasks import import_contacts
+from core.tasks import import_contacts, reconcile_correspondents_task
+
+from carddav.models import ContactChange
 
 pytestmark = pytest.mark.django_db
 
@@ -752,3 +754,42 @@ def test_a_report_waits_for_a_delete_of_the_address():
     assert not models.Interaction.objects.exists()
 
     models.User.objects.all().delete()
+
+
+@pytest.fixture
+def broker_down(monkeypatch):
+    """A broker that refuses every message."""
+
+    def refuse(*args, **kwargs):
+        raise ConnectionError("The broker is down.")
+
+    monkeypatch.setattr(reconcile_correspondents_task, "send", refuse)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_save_succeeds_and_is_journaled_when_the_broker_is_down(broker_down):
+    """The merge is best effort: the write and its CardDAV entry go on."""
+    user = factories.UserFactory()
+
+    sam = _contact(user, "sam@example.org")
+
+    assert ContactChange.objects.filter(contact_id=sam.pk).exists()
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+def test_a_web_create_succeeds_when_the_broker_is_down(
+    client, user, committed, broker_down
+):
+    with committed():
+        response = client.post(
+            CONTACTS_URL,
+            {
+                "full_name": "Sam",
+                "emails": [{"type": "work", "value": "s@example.org"}],
+            },
+            format="json",
+        )
+
+    assert response.status_code == 201, response.content
