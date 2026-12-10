@@ -810,8 +810,9 @@ class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable
     email = serializers.EmailField(
         max_length=254,
         help_text=(
-            "The address of the correspondent, as listed. It finds the contact "
-            "that took it over, when the correspondent is gone."
+            "The address of the correspondent, as listed. When the "
+            "correspondent is gone, it finds the contact currently visible "
+            "under that address."
         ),
     )
     contact = ContactSerializer(help_text="The new contact (personal).")

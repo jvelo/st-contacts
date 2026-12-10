@@ -3292,7 +3292,7 @@
                         "type": "string",
                         "format": "email",
                         "minLength": 1,
-                        "description": "The address of the correspondent, as listed. It finds the contact that took it over, when the correspondent is gone.",
+                        "description": "The address of the correspondent, as listed. When the correspondent is gone, it finds the contact currently visible under that address.",
                         "maxLength": 254
                     },
                     "contact": {

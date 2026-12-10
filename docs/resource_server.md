@@ -279,8 +279,10 @@ happened**, so the ranking reflects real shares and messages, not clicks.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
 item is exactly one `uid` or one `email` (with an optional `name`). Uids the user can't see are
-ignored, so the answer never tells whether a row exists. A person named
-twice (by uid and by address) counts once; an interaction with
+ignored, so the answer never tells whether a row exists. Two items
+that resolve to the same row (a uid and an address) count once. Before the
+move of a collected address to a new contact, the address and the contact
+are two rows: an item for each counts on each. An interaction with
 an overlay counts for the row it covers; with a group, for the group, not
 its members.
 

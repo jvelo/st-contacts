@@ -13,7 +13,7 @@ import type { ContactRequest } from "./contact_request";
  */
 export interface PromoteCorrespondentRequest {
   /**
-   * The address of the correspondent, as listed. It finds the contact that took it over, when the correspondent is gone.
+   * The address of the correspondent, as listed. When the correspondent is gone, it finds the contact currently visible under that address.
    * @minLength 1
    * @maxLength 254
    */
