@@ -10,7 +10,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models
-from core.services import handles, interactions
+from core.services import handles, interactions, user_transactions
 
 from .conftest import card_email, card_id, card_name, contact, uid, vendor
 
@@ -348,7 +348,7 @@ def test_add_as_contact_takes_the_other_contact_over(api, user):
 
 @pytest.mark.django_db(transaction=True)
 def test_add_as_contact_waits_for_a_report_of_the_address(api, user):
-    """A report holds the address, then refers to the user: no deadlock."""
+    """A report holds the user and the address until it commits."""
     outcome = {}
 
     def add():
@@ -359,17 +359,16 @@ def test_add_as_contact_waits_for_a_report_of_the_address(api, user):
         finally:
             connection.close()
 
-    with transaction.atomic():
-        models.lock_addresses(models.HandleKind.EMAIL, ["sam@example.org"])
-        thread = threading.Thread(target=add)
-        thread.start()
-        thread.join(0.5)
-        assert thread.is_alive()
+    with user_transactions.serialize_for_user(user):
         interactions.record(
             user,
             "email_sent",
             [{"type": interactions.EMAIL, "value": "sam@example.org"}],
         )
+        thread = threading.Thread(target=add)
+        thread.start()
+        thread.join(0.5)
+        assert thread.is_alive()
     thread.join(10)
 
     assert outcome == {"status": 201}
