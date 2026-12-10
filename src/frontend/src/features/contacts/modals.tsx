@@ -17,14 +17,15 @@ type ModalState =
   /**
    * `forkSourceId`: edit a local copy of that read-only contact.
    * `prefill`: the values of a new contact (an other contact to add).
-   * `promoteId`: the other contact that the new contact replaces.
+   * `promote`: the other contact (id and address) that the new contact
+   *   replaces.
    */
   | {
       kind: "contact-form";
       contact: Contact | null;
       forkSourceId?: string;
       prefill?: Partial<Contact>;
-      promoteId?: string;
+      promote?: { id: string; email: string };
     }
   | { kind: "delete-contact"; contact: Contact | ContactListItem; permanent: boolean }
   | { kind: "share-contact"; contact: Contact }
@@ -56,7 +57,7 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
           contact={modal.contact}
           forkSourceId={modal.forkSourceId}
           prefill={modal.prefill}
-          promoteId={modal.promoteId}
+          promote={modal.promote}
           onClose={close}
           onSaved={(saved) =>
             void navigate({

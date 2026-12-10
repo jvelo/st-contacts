@@ -37,6 +37,7 @@ export * from "./patched_contact_group_request";
 export * from "./patched_contact_label_request";
 export * from "./patched_contact_request";
 export * from "./patched_user_request";
+export * from "./promote_correspondent_request";
 export * from "./reason_enum";
 export * from "./scope_enum";
 export * from "./scope_level_enum";

@@ -174,21 +174,28 @@ def reconcile_contact(contact_id, user_id=None):
     return merged
 
 
-def promote(user, correspondent_id, create):
-    """Add the correspondent *correspondent_id* of *user* to their contacts.
+def promote(user, correspondent_id, address, create):
+    """Make sure *user* has a contact for an other contact, with its score.
 
-    Under the user lock, the address is looked up again: when the user
-    already sees a card under it, the correspondent merges into that card.
-    Else ``create()`` makes the contact, and the correspondent merges into
-    it. Returns ``(contact, created)``. Raises ``Correspondent.DoesNotExist``
-    when the correspondent is gone, for example after a first promotion.
+    *correspondent_id* names the other contact, and *address* is its address
+    as the user saw it. Under the user lock, the address is looked up again
+    (the correspondent's own address, while it exists). When the user sees a
+    card under it, that card is the contact; else ``create()`` makes one.
+    The correspondent, if still there, merges into the contact. A retry, or
+    a reconciliation that ran while the user filled the form, finds the
+    contact made before. Returns ``(contact, created)``.
     """
     with user_transactions.serialize_for_user(user):
-        correspondent = models.Correspondent.objects.get(user=user, pk=correspondent_id)
-        correspondent.user = user
-        contact = address_book.find(user, correspondent.value)
+        correspondent = models.Correspondent.objects.filter(
+            user=user, pk=correspondent_id
+        ).first()
+        if correspondent is not None:
+            correspondent.user = user
+            address = correspondent.value
+        contact = address_book.find(user, address)
         created = contact is None
         if created:
             contact = create()
-        merge_correspondent_into_contact(correspondent, contact)
+        if correspondent is not None:
+            merge_correspondent_into_contact(correspondent, contact)
         return contact, created

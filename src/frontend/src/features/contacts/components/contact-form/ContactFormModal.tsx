@@ -177,11 +177,11 @@ interface ContactFormModalProps {
   /** Values of a new contact, when `contact` is null. */
   prefill?: Partial<Contact>;
   /**
-   * The other contact that the new contact replaces: the server creates a
-   * personal contact with its score, or gives the score to a contact the
-   * user already has under that address.
+   * The other contact that the new contact replaces, with its address: the
+   * server creates a personal contact with its score, or returns the
+   * contact the user already has under that address.
    */
-  promoteId?: string;
+  promote?: { id: string; email: string };
   onSaved?: (contact: Contact) => void;
 }
 
@@ -191,7 +191,7 @@ export const ContactFormModal = ({
   onClose,
   forkSourceId,
   prefill,
-  promoteId,
+  promote,
   onSaved,
 }: ContactFormModalProps) => {
   const { t } = useTranslation();
@@ -344,8 +344,11 @@ export const ContactFormModal = ({
         saved = await updateContact.mutateAsync({ id: overlay.data.id, data: payload });
       } else if (isEdit) {
         saved = await updateContact.mutateAsync({ id: contact.id, data: payload });
-      } else if (promoteId) {
-        saved = await promoteOtherContact.mutateAsync({ id: promoteId, data: payload });
+      } else if (promote) {
+        saved = await promoteOtherContact.mutateAsync({
+          id: promote.id,
+          data: { email: promote.email, contact: payload },
+        });
       } else {
         saved = await createContact.mutateAsync({ data: payload });
       }
@@ -380,7 +383,7 @@ export const ContactFormModal = ({
     >
       <div className="contact-form">
         {error && <Alert type={VariantType.ERROR}>{error}</Alert>}
-        {!isEdit && !forkSourceId && !promoteId && user?.is_admin && (
+        {!isEdit && !forkSourceId && !promote && user?.is_admin && (
           <Checkbox
             label={t("contacts.form.shareWithOrg")}
             text={t("contacts.form.shareWithOrgHint")}

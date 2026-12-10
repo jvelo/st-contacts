@@ -21,9 +21,9 @@ import type {
 
 import type {
   Contact,
-  ContactRequest,
   OtherContactsListParams,
   PaginatedCorrespondentList,
+  PromoteCorrespondentRequest,
 } from "../models";
 
 import { fetchAPI } from "../../fetch-api";
@@ -315,14 +315,14 @@ export const getOtherContactsPromoteCreateUrl = (id: string) => {
 /**
  * Add this other contact to the user's contacts, with its score.
  *
- * The body is the new contact (personal). ``201`` with the new contact.
- * When the user already sees a contact under the address, its score goes
- * to that contact instead, and ``200`` returns it. ``404`` when the
- * other contact is gone, for example after a first promotion.
+ * ``201`` with the new contact, made from ``contact``. When the user
+ * already sees a contact under the address, its score goes to that
+ * contact instead, and ``200`` returns it. So does a retry, also after
+ * the other contact went away: ``email`` finds the contact then.
  */
 export const otherContactsPromoteCreate = async (
   id: string,
-  contactRequest?: ContactRequest,
+  promoteCorrespondentRequest: PromoteCorrespondentRequest,
   options?: Parameters<typeof fetchAPI>[1],
 ): Promise<otherContactsPromoteCreateResponse> => {
   const getHeaders = (
@@ -348,7 +348,7 @@ export const otherContactsPromoteCreate = async (
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
-    body: JSON.stringify(contactRequest),
+    body: JSON.stringify(promoteCorrespondentRequest),
   });
 };
 
@@ -394,9 +394,12 @@ export const getOtherContactsPromoteCreateMutationOptions = <
 export type OtherContactsPromoteCreateMutationResult = NonNullable<
   Awaited<ReturnType<typeof otherContactsPromoteCreate>>
 >;
-export type OtherContactsPromoteCreateMutationBody = ContactRequest | undefined;
+export type OtherContactsPromoteCreateMutationBody = PromoteCorrespondentRequest;
 export type OtherContactsPromoteCreateMutationError = ErrorType<unknown>;
-export type OtherContactsPromoteCreateMutationVariables = { id: string; data?: ContactRequest };
+export type OtherContactsPromoteCreateMutationVariables = {
+  id: string;
+  data: PromoteCorrespondentRequest;
+};
 
 export const useOtherContactsPromoteCreate = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {

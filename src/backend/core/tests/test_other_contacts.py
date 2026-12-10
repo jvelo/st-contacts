@@ -429,12 +429,16 @@ def test_the_command_merges_what_a_lost_task_left(user):
 
 
 def _promote(client, correspondent, **fields):
+    """Promote *correspondent* with the form of a contact named Sam."""
     return client.post(
         f"{URL}{correspondent.pk}/promote/",
         {
-            "full_name": "Sam",
-            "emails": [{"type": "work", "value": correspondent.value}],
-            **fields,
+            "email": correspondent.value,
+            "contact": {
+                "full_name": "Sam",
+                "emails": [{"type": "work", "value": correspondent.value}],
+                **fields,
+            },
         },
         format="json",
     )
@@ -477,13 +481,63 @@ def test_promote_merges_into_a_contact_the_user_already_sees(client, user):
     assert models.Interaction.objects.get().contact == sam
 
 
-def test_promote_twice_creates_one_contact(client, user):
+def test_promote_twice_returns_the_contact_made_first(client, user):
     correspondent = _correspondent(user, "sam@example.org")
 
-    assert _promote(client, correspondent).status_code == 201
-    assert _promote(client, correspondent).status_code == 404
+    first = _promote(client, correspondent)
+    second = _promote(client, correspondent)
 
+    assert (first.status_code, second.status_code) == (201, 200)
+    assert second.json()["id"] == first.json()["id"]
     assert models.Contact.objects.count() == 1
+
+
+def test_promote_after_a_reconciliation_returns_the_contact_that_took_it(
+    client, user, committed
+):
+    """A contact got the address while the user filled the form."""
+    correspondent = _correspondent(user, "sam@example.org", score=2.0)
+    with committed():
+        shared = factories.ContactFactory(
+            owner=None,
+            organization=user.organization,
+            scope=Scope.ORGANIZATION,
+            emails=[{"type": "", "value": "sam@example.org"}],
+        )
+    assert not models.Correspondent.objects.exists()
+
+    response = _promote(client, correspondent)
+
+    assert response.status_code == 200, response.content
+    assert response.json()["id"] == str(shared.pk)
+    assert models.Contact.objects.count() == 1
+    assert models.Interaction.objects.get().contact == shared
+
+
+def test_promote_of_a_deleted_other_contact_creates_the_contact(client, user):
+    """The user deleted the other contact meanwhile: the contact is still made."""
+    correspondent = _correspondent(user, "sam@example.org")
+    pk = correspondent.pk
+    correspondent.delete()
+    correspondent.pk = pk
+
+    response = _promote(client, correspondent)
+
+    assert response.status_code == 201, response.content
+    assert models.Contact.objects.get().email_values == ["sam@example.org"]
+    assert not models.Interaction.objects.exists()
+
+
+def test_promote_needs_the_address_and_the_contact(client, user):
+    correspondent = _correspondent(user, "sam@example.org")
+    url = f"{URL}{correspondent.pk}/promote/"
+
+    assert client.post(url, {"contact": {}}, format="json").status_code == 400
+    assert client.post(url, {"email": "x"}, format="json").status_code == 400
+    assert (
+        client.post(url, {"email": "sam@example.org"}, format="json").status_code == 400
+    )
+    assert models.Correspondent.objects.exists()
 
 
 def test_promote_checks_the_fields(client, user):
@@ -496,12 +550,26 @@ def test_promote_checks_the_fields(client, user):
     assert models.Correspondent.objects.exists()
 
 
-def test_cannot_promote_another_users(client, user):
-    correspondent = _correspondent(factories.UserFactory(), "sam@example.org")
+def test_promote_leaves_another_users_other_contact(client, user):
+    """Another user's id names nothing: the user only gets their own contact."""
+    other = factories.UserFactory(organization=user.organization)
+    correspondent = _correspondent(other, "sam@example.org")
 
-    assert _promote(client, correspondent).status_code == 404
-    assert client.post(f"{URL}not-a-uuid/promote/", {}).status_code == 404
-    assert not models.Contact.objects.exists()
+    assert _promote(client, correspondent).status_code == 201
+
+    assert models.Contact.objects.get().owner == user
+    assert models.Correspondent.objects.get().user == other
+    assert models.Interaction.objects.get().correspondent == correspondent
+
+
+def test_promote_of_a_malformed_id_is_not_found(client):
+    response = client.post(
+        f"{URL}not-a-uuid/promote/",
+        {"email": "sam@example.org", "contact": {}},
+        format="json",
+    )
+
+    assert response.status_code == 404
 
 
 # Out of the address book

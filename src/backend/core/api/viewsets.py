@@ -24,6 +24,7 @@ from drf_spectacular.utils import (
 from rest_framework import exceptions as drf_exceptions
 from rest_framework import mixins, pagination, response, status, views, viewsets
 from rest_framework.decorators import action
+from rest_framework.fields import EmailField
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 
@@ -722,37 +723,47 @@ class CorrespondentViewSet(
             instance.delete()
 
     @extend_schema(
-        request=serializers.ContactSerializer,
+        request=serializers.PromoteCorrespondentSerializer,
         responses={
             200: serializers.ContactSerializer,
             201: serializers.ContactSerializer,
         },
     )
     @action(detail=True, methods=["post"])
-    def promote(self, request, pk=None):  # pylint: disable=unused-argument
+    def promote(self, request, pk=None):
         """Add this other contact to the user's contacts, with its score.
 
-        The body is the new contact (personal). ``201`` with the new contact.
-        When the user already sees a contact under the address, its score goes
-        to that contact instead, and ``200`` returns it. ``404`` when the
-        other contact is gone, for example after a first promotion.
+        ``201`` with the new contact, made from ``contact``. When the user
+        already sees a contact under the address, its score goes to that
+        contact instead, and ``200`` returns it. So does a retry, also after
+        the other contact went away: ``email`` finds the contact then.
         """
-        correspondent = self.get_object()
+        try:
+            correspondent_id = uuid.UUID(str(pk))
+        except ValueError as error:
+            raise drf_exceptions.NotFound() from error
+        try:
+            address = EmailField(max_length=254).run_validation(
+                request.data.get("email")
+            )
+        except drf_exceptions.ValidationError as error:
+            raise drf_exceptions.ValidationError({"email": error.detail}) from error
+        contact_data = request.data.get("contact")
+        if not isinstance(contact_data, dict):
+            raise drf_exceptions.ValidationError(
+                {"contact": ["A contact is required."]}
+            )
         context = {**self.get_serializer_context(), "acting_user": request.user}
-        data = request.data.copy()
-        data["is_org_contact"] = False
-        serializer = serializers.ContactSerializer(data=data, context=context)
+        contact_data = {**contact_data, "is_org_contact": False}
+        serializer = serializers.ContactSerializer(data=contact_data, context=context)
 
         def create():
             serializer.is_valid(raise_exception=True)
             return serializer.save()
 
-        try:
-            contact, created = correspondents.promote(
-                request.user, correspondent.pk, create
-            )
-        except models.Correspondent.DoesNotExist as error:
-            raise drf_exceptions.NotFound() from error
+        contact, created = correspondents.promote(
+            request.user, correspondent_id, address, create
+        )
         return response.Response(
             serializers.ContactSerializer(contact, context=context).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,

@@ -1717,7 +1717,7 @@
         "/api/v1.0/other-contacts/{id}/promote/": {
             "post": {
                 "operationId": "other_contacts_promote_create",
-                "description": "Add this other contact to the user's contacts, with its score.\n\nThe body is the new contact (personal). ``201`` with the new contact.\nWhen the user already sees a contact under the address, its score goes\nto that contact instead, and ``200`` returns it. ``404`` when the\nother contact is gone, for example after a first promotion.",
+                "description": "Add this other contact to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. When the user\nalready sees a contact under the address, its score goes to that\ncontact instead, and ``200`` returns it. So does a retry, also after\nthe other contact went away: ``email`` finds the contact then.",
                 "parameters": [
                     {
                         "in": "path",
@@ -1737,10 +1737,11 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/ContactRequest"
+                                "$ref": "#/components/schemas/PromoteCorrespondentRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "security": [
                     {
@@ -3282,6 +3283,31 @@
                         "description": "The language in which the user wants to see the interface.\n\n* `en-us` - English\n* `fr-fr` - French\n* `nl-nl` - Dutch"
                     }
                 }
+            },
+            "PromoteCorrespondentRequest": {
+                "type": "object",
+                "description": "The body of a promotion of an other contact (documentation only).\n\nThe view checks ``contact`` with ``ContactSerializer`` and the user's\ncontext, so its labels are the user's.",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 1,
+                        "description": "The address of the other contact, as listed. It finds the contact that took it over, when the other contact is gone.",
+                        "maxLength": 254
+                    },
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContactRequest"
+                            }
+                        ],
+                        "description": "The new contact (personal)."
+                    }
+                },
+                "required": [
+                    "contact",
+                    "email"
+                ]
             },
             "ReasonEnum": {
                 "enum": [

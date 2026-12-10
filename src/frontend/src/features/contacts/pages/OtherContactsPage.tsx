@@ -62,7 +62,7 @@ export const OtherContactsPage = () => {
                       openModal({
                         kind: "contact-form",
                         contact: null,
-                        promoteId: other.id,
+                        promote: { id: other.id, email: other.email },
                         prefill: {
                           full_name: other.name,
                           emails: [{ type: "work", value: other.email }],
