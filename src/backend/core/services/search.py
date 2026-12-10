@@ -29,7 +29,7 @@ numbers, not the job title, notes or addresses
 (``core.utils.build_search_text``). So "mai" also finds everyone whose
 company is "Mairie de Brigny".
 
-The user's other contacts (``core.models.Correspondent``: addresses they
+The user's correspondents (``core.models.Correspondent``: addresses they
 interacted with but have no contact for) are individuals too: they join
 the contacts in every queue but the favorites, matched on their name and
 address.
@@ -177,7 +177,7 @@ def group_book(user):
 
 
 def correspondent_book(user):
-    """The user's other contacts."""
+    """The user's correspondents."""
     return models.Correspondent.objects.filter(user=user)
 
 
@@ -254,7 +254,7 @@ class _Search:
 
         Shared by steps 2, 3 and 4. *condition_for(kind)* gives the filter
         for each kind, or None to skip the kind. The personal book, the
-        organization book, the other contacts and the groups are queried
+        organization book, the correspondents and the groups are queried
         apart, each read in order and stopped after ``size`` rows, then the
         short lists are merged.
         """
@@ -338,7 +338,7 @@ class _Search:
                 correspondent_book(self.user),
                 CORRESPONDENT,
                 OuterRef("pk"),
-                weight=settings.OTHER_CONTACTS_RANK_WEIGHT,
+                weight=settings.CORRESPONDENTS_RANK_WEIGHT,
             )
         if GROUP in self.kinds:
             rows += ranked_rows(group_book(self.user), GROUP, OuterRef("pk"))
@@ -379,7 +379,7 @@ class _Search:
 
         def condition(kind):
             if kind == CORRESPONDENT:
-                return None  # an other contact has no star
+                return None  # a correspondent has no star
             ids = starred[kind]
             if kind == CONTACT:
                 # A star on the row an overlay covers counts for the overlay.
@@ -423,7 +423,7 @@ class _Search:
 def search(user, text="", *, kinds=KINDS, limit=10):
     """The contacts and groups suggested to *user* for *text*, in order.
 
-    Returns ``(kind, row)`` pairs; the kind of an other contact is CORRESPONDENT,
+    Returns ``(kind, row)`` pairs; the kind of a correspondent is CORRESPONDENT,
     and groups carry ``members_count``. An empty
     *text* returns only what the user interacted with, by rank: the "people
     you share with" list a share modal shows when it opens.

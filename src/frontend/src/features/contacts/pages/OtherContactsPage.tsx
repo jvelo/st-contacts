@@ -1,6 +1,6 @@
 /**
- * Other contacts: addresses the user interacted with in other apps, not in
- * their contacts. A row can become a contact (the create form opens with
+ * The "Other contacts" page lists the user's correspondents: addresses the
+ * user interacted with in other apps, not in their contacts. A row can become a contact (the create form opens with
  * its name and address, and the contact takes its score) or be deleted.
  */
 
@@ -8,14 +8,14 @@ import { useTranslation } from "react-i18next";
 import { Button, Spinner } from "@gouvfr-lasuite/ui-components";
 import { Trash, UserAdd } from "@gouvfr-lasuite/ui-components/icons";
 import { ContactAvatar } from "../components/avatar/ContactAvatar";
-import { useDeleteOtherContact, useOtherContacts } from "../hooks/useContactsQueries";
+import { useCorrespondents, useDeleteCorrespondent } from "../hooks/useContactsQueries";
 import { useContactsModals } from "../modals";
 
 export const OtherContactsPage = () => {
   const { t } = useTranslation();
   const { openModal } = useContactsModals();
-  const { otherContacts, count, isLoading } = useOtherContacts();
-  const deleteOtherContact = useDeleteOtherContact();
+  const { correspondents, count, isLoading } = useCorrespondents();
+  const deleteCorrespondent = useDeleteCorrespondent();
 
   return (
     <div className="contact-list other-contacts" data-testid="other-contacts">
@@ -34,13 +34,13 @@ export const OtherContactsPage = () => {
         <div className="pane-empty">
           <Spinner />
         </div>
-      ) : otherContacts.length === 0 ? (
+      ) : correspondents.length === 0 ? (
         <div className="pane-empty">
           <p>{t("contacts.otherContacts.empty")}</p>
         </div>
       ) : (
         <div className="contact-list__sections" role="list">
-          {otherContacts.map((other) => {
+          {correspondents.map((other) => {
             const name = other.name || other.email;
             return (
               <div key={other.id} role="listitem" className="contact-row">
@@ -78,7 +78,7 @@ export const OtherContactsPage = () => {
                     title={t("contacts.otherContacts.delete")}
                     icon={<Trash />}
                     data-testid={`delete-other-${other.id}`}
-                    onClick={() => deleteOtherContact.mutate({ id: other.id })}
+                    onClick={() => deleteCorrespondent.mutate({ id: other.id })}
                   />
                 </span>
               </div>

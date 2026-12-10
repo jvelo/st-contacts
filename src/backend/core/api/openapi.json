@@ -928,6 +928,161 @@
                 }
             }
         },
+        "/api/v1.0/correspondents/": {
+            "get": {
+                "operationId": "correspondents_list",
+                "description": "The user's correspondents: addresses they interacted with in other apps.\n\nThe web app shows them as \"Other contacts\".\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "A page number within the paginated result set.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search name and email."
+                    }
+                ],
+                "tags": [
+                    "correspondents"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedCorrespondentList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1.0/correspondents/{id}/": {
+            "delete": {
+                "operationId": "correspondents_destroy",
+                "description": "The user's correspondents: addresses they interacted with in other apps.\n\nThe web app shows them as \"Other contacts\".\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "correspondents"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/correspondents/{id}/promote/": {
+            "post": {
+                "operationId": "correspondents_promote_create",
+                "description": "Add this correspondent to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. When the user\nalready sees a contact under the address, its score goes to that\ncontact instead, and ``200`` returns it. So does a retry, also after\nthe correspondent went away: ``email`` finds the contact then.\n``404`` when the correspondent is gone and no contact has ``email``.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "correspondents"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PromoteCorrespondentRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1.0/groups/": {
             "get": {
                 "operationId": "groups_list",
@@ -1617,161 +1772,6 @@
                 "responses": {
                     "204": {
                         "description": "No response body"
-                    }
-                }
-            }
-        },
-        "/api/v1.0/other-contacts/": {
-            "get": {
-                "operationId": "other_contacts_list",
-                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
-                "parameters": [
-                    {
-                        "name": "page",
-                        "required": false,
-                        "in": "query",
-                        "description": "A page number within the paginated result set.",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "page_size",
-                        "required": false,
-                        "in": "query",
-                        "description": "Number of results to return per page.",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "in": "query",
-                        "name": "q",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "description": "Search name and email."
-                    }
-                ],
-                "tags": [
-                    "other-contacts"
-                ],
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/PaginatedCorrespondentList"
-                                }
-                            }
-                        },
-                        "description": ""
-                    }
-                }
-            }
-        },
-        "/api/v1.0/other-contacts/{id}/": {
-            "delete": {
-                "operationId": "other_contacts_destroy",
-                "description": "The user's other contacts: addresses they interacted with in other apps.\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "primary key for the record as UUID"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "other-contacts"
-                ],
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
-                    }
-                }
-            }
-        },
-        "/api/v1.0/other-contacts/{id}/promote/": {
-            "post": {
-                "operationId": "other_contacts_promote_create",
-                "description": "Add this other contact to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. When the user\nalready sees a contact under the address, its score goes to that\ncontact instead, and ``200`` returns it. So does a retry, also after\nthe other contact went away: ``email`` finds the contact then.\n``404`` when the other contact is gone and no contact has ``email``.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "primary key for the record as UUID"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "other-contacts"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PromoteCorrespondentRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Contact"
-                                }
-                            }
-                        },
-                        "description": ""
-                    },
-                    "201": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Contact"
-                                }
-                            }
-                        },
-                        "description": ""
                     }
                 }
             }
@@ -2865,7 +2865,7 @@
             },
             "Correspondent": {
                 "type": "object",
-                "description": "Serialize an other contact: an address the user interacted with.",
+                "description": "Serialize a correspondent: an address the user interacted with.",
                 "properties": {
                     "id": {
                         "type": "string",
@@ -3286,13 +3286,13 @@
             },
             "PromoteCorrespondentRequest": {
                 "type": "object",
-                "description": "The body of a promotion of an other contact (documentation only).\n\nThe view checks ``contact`` with ``ContactSerializer`` and the user's\ncontext, so its labels are the user's.",
+                "description": "The body of a promotion of a correspondent (documentation only).\n\nThe view checks ``contact`` with ``ContactSerializer`` and the user's\ncontext, so its labels are the user's.",
                 "properties": {
                     "email": {
                         "type": "string",
                         "format": "email",
                         "minLength": 1,
-                        "description": "The address of the other contact, as listed. It finds the contact that took it over, when the other contact is gone.",
+                        "description": "The address of the correspondent, as listed. It finds the contact that took it over, when the correspondent is gone.",
                         "maxLength": 254
                     },
                     "contact": {

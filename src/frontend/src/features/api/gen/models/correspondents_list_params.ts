@@ -4,7 +4,7 @@
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
 
-export type OtherContactsListParams = {
+export type CorrespondentsListParams = {
   /**
    * A page number within the paginated result set.
    */

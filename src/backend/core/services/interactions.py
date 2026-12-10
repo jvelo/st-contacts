@@ -38,7 +38,7 @@ def kinds():
 
 
 def collects(kind):
-    """Whether *kind* adds an unknown address to the user's other contacts."""
+    """Whether *kind* adds an unknown address to the user's correspondents."""
     return bool(settings.INTERACTION_KINDS[kind].get("collects"))
 
 
@@ -123,7 +123,7 @@ def record(user, kind, items):
     docstring); without one, it is ignored too. A row named twice, by id
     or by address, counts once, on the row its overlay covers. Returns how
     many rows were bumped. Serializes with the other reports, contact
-    additions and merges of other contacts for this user. It bumps its rows
+    additions and merges of correspondents for this user. It bumps its rows
     in a fixed order, so two events cannot wait for each other.
     """
     with user_transactions.serialize_for_user(user):

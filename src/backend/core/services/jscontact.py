@@ -1,4 +1,4 @@
-"""Contacts, groups and other contacts as JSContact cards (RFC 9553).
+"""Contacts, groups and correspondents as JSContact cards (RFC 9553).
 
 The external API speaks JSContact, the IETF's JSON format for contact data,
 so other apps read Contacts with the standard's vocabulary. Only what a
@@ -130,7 +130,7 @@ def contact_card(contact):
 
 
 def correspondent_card(correspondent):
-    """*correspondent* (an other contact) as a JSContact card of an individual.
+    """*correspondent* as a JSContact card of an individual.
 
     ``isOther`` tells it apart from a contact.
     """

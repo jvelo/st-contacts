@@ -38,10 +38,10 @@ import {
   useLabelsPartialUpdate,
 } from "@/features/api/gen/labels/labels";
 import {
-  useOtherContactsDestroy,
-  useOtherContactsList,
-  useOtherContactsPromoteCreate,
-} from "@/features/api/gen/other-contacts/other-contacts";
+  useCorrespondentsDestroy,
+  useCorrespondentsList,
+  useCorrespondentsPromoteCreate,
+} from "@/features/api/gen/correspondents/correspondents";
 import {
   useChannelsCreate,
   useChannelsDestroy,
@@ -114,12 +114,12 @@ export const useGroupContacts = (groupId: string | undefined) => {
   return { ...query, contacts: query.data?.data ?? [] };
 };
 
-/** The user's other contacts, by rank: the first page only. */
-export const useOtherContacts = () => {
-  const query = useOtherContactsList({ page_size: PAGE_SIZE });
+/** The user's correspondents, by rank: the first page only. */
+export const useCorrespondents = () => {
+  const query = useCorrespondentsList({ page_size: PAGE_SIZE });
   return {
     ...query,
-    otherContacts: query.data?.data.results ?? [],
+    correspondents: query.data?.data.results ?? [],
     count: query.data?.data.count ?? 0,
   };
 };
@@ -131,7 +131,7 @@ const INVALIDATE_PREFIXES = [
   "/api/v1.0/groups/",
   "/api/v1.0/labels/",
   "/api/v1.0/channels/",
-  "/api/v1.0/other-contacts/",
+  "/api/v1.0/correspondents/",
 ];
 
 const useInvalidate = () => {
@@ -179,14 +179,14 @@ export const useCreateLabel = withInvalidation(useLabelsCreate);
 export const useUpdateLabel = withInvalidation(useLabelsPartialUpdate);
 export const useDeleteLabel = withInvalidation(useLabelsDestroy);
 
-export const useDeleteOtherContact = withInvalidation(useOtherContactsDestroy);
+export const useDeleteCorrespondent = withInvalidation(useCorrespondentsDestroy);
 /**
- * Add an other contact to the user's contacts, with its score. A failure
- * also refreshes the lists: the other contact can be gone.
+ * Add a correspondent to the user's contacts, with its score. A failure
+ * also refreshes the lists: the correspondent can be gone.
  */
-export const usePromoteOtherContact = () => {
+export const usePromoteCorrespondent = () => {
   const invalidate = useInvalidate();
-  return useOtherContactsPromoteCreate({
+  return useCorrespondentsPromoteCreate({
     mutation: { onSuccess: invalidate, onError: invalidate },
   });
 };

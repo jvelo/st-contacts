@@ -48,7 +48,7 @@ def refresh_overlay_search_fields(sender, instance, created, raw=False, **kwargs
 
 @receiver(post_save, sender=Contact, dispatch_uid="core_reconcile_on_save")
 def reconcile_on_save(sender, instance, raw=False, **kwargs):  # pylint: disable=unused-argument
-    """Queue the merge of the other contacts the saved contact now covers.
+    """Queue the merge of the correspondents the saved contact now covers.
 
     Only when the save can change the card a user sees under an address.
     """

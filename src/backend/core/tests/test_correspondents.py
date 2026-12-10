@@ -1,6 +1,6 @@
-"""Other contacts in the web app: list, delete, promotion and reconciliation.
+"""Correspondents in the web app: list, delete, promotion and reconciliation.
 
-An other contact (``Correspondent``) merges into a contact when the user sees
+A correspondent merges into a contact when the user sees
 that contact under its address: its score moves to the contact. A contact
 write queues that merge for after the commit (``on_commit``).
 """
@@ -28,7 +28,7 @@ from carddav.models import ContactChange
 
 pytestmark = pytest.mark.django_db
 
-URL = "/api/v1.0/other-contacts/"
+URL = "/api/v1.0/correspondents/"
 CONTACTS_URL = "/api/v1.0/contacts/"
 
 
@@ -73,7 +73,7 @@ def _contact(user, *emails, **fields):
 # List and delete
 
 
-def test_anonymous_cannot_list_other_contacts():
+def test_anonymous_cannot_list_correspondents():
     assert APIClient().get(URL).status_code == 401
 
 
@@ -313,7 +313,7 @@ def test_a_personal_contact_takes_only_its_owners_correspondent(user, committed)
     assert models.Correspondent.objects.get().user == colleague
 
 
-def test_import_takes_the_other_contacts_over(user, committed):
+def test_import_takes_the_correspondents_over(user, committed):
     _correspondent(user, "ada@example.org")
     _correspondent(user, "kept@example.org")
     data = (
@@ -332,8 +332,8 @@ def test_import_takes_the_other_contacts_over(user, committed):
     )
 
 
-def test_import_does_not_match_other_contacts(user):
-    """An other contact is no contact: the import creates the card."""
+def test_import_does_not_match_correspondents(user):
+    """A correspondent is no contact: the import creates the card."""
     _correspondent(user, "ada@example.org", name="Ada")
     data = b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada\r\nEMAIL:ada@example.org\r\nEND:VCARD\r\n"
 
@@ -427,7 +427,7 @@ def test_the_command_merges_what_a_lost_task_left(user):
     assert models.Interaction.objects.get(contact__isnull=False).contact == sam
 
 
-# Promotion: the user adds an other contact to their contacts
+# Promotion: the user adds a correspondent to their contacts
 
 
 def _promote(client, correspondent, **fields):
@@ -517,7 +517,7 @@ def test_promote_after_a_reconciliation_returns_the_contact_that_took_it(
 
 
 def test_promote_of_a_deleted_other_contact_is_not_found(client, user):
-    """The user deleted the other contact meanwhile: nothing is created."""
+    """The user deleted the correspondent meanwhile: nothing is created."""
     correspondent = _correspondent(user, "sam@example.org")
     pk = correspondent.pk
     correspondent.delete()
@@ -590,7 +590,7 @@ def test_promote_of_a_malformed_id_is_not_found(client):
 # Out of the address book
 
 
-def test_other_contacts_stay_out_of_the_address_book(client, user):
+def test_correspondents_stay_out_of_the_address_book(client, user):
     _correspondent(user, "sam@example.org", name="Sam Stranger")
 
     assert client.get(CONTACTS_URL).json()["count"] == 0

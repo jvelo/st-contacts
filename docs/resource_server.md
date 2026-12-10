@@ -52,10 +52,10 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `OIDC_RS_BACKEND_CLASS` | `core.authentication.resource_server.ContactsResourceServerBackend` | |
 | `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:isOrg`); part of the contract, see [Cards](#cards-jscontact) |
 | `EXTERNAL_API` | all enabled | endpoints served, and the interaction kinds each app may report (see below) |
-| `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind, and whether it collects other contacts |
+| `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind, and whether it collects correspondents |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
-| `OTHER_CONTACTS_RANK_WEIGHT` | `0.5` | factor on the rank of an other contact in the search, see [Ranking](#ranking) |
+| `CORRESPONDENTS_RANK_WEIGHT` | `0.5` | factor on the rank of a correspondent in the search, see [Ranking](#ranking) |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
 | `API_EXTERNAL_SEARCH_THROTTLE_RATE` | `300/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_THROTTLE_RATE` | `60/minute` | per user |
@@ -174,7 +174,7 @@ with nothing to say are left out.
 | photo (https only; inline photos are left out) | `media.m1.uri` |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
-| other contact (not in the address book) | `numerique.gouv.fr:isOther`: `true`; contacts do not have it |
+| correspondent (not in the address book) | `numerique.gouv.fr:isOther`: `true`; contacts do not have it |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
 
 - **Vendor properties** (RFC 9553, 1.8) carry what JSContact has no
@@ -201,7 +201,8 @@ characters. Addresses are also split into words, so "dubois" finds
 `claire.dubois@…`. A query made of digits looks up phone numbers.
 
 Contacts without an email are left out (apps invite by email), and so is
-the user's own card. The **other contacts** of the user (see
+the user's own card. The **correspondents** of the user ("other contacts"
+in the web app, see
 [`POST /interactions/`](#post-interactions)) come with the contacts, with
 `numerique.gouv.fr:isOther`. Order:
 
@@ -251,9 +252,9 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   [Interaction kinds](#interaction-kinds)). An app may only report the kinds
   `EXTERNAL_API` lists for it, else **403**: Drive can't report emails.
 - **Items by uid**: for an app whose user picked from `GET /search/`; send
-  the card's `uid` back as is. Contacts, groups and other contacts alike:
+  the card's `uid` back as is. Contacts, groups and correspondents alike:
   their ids are random UUIDs, so a uid matches at most one of them.
-  The uid of an other contact identifies the suggestion as it is now, not
+  The uid of a correspondent identifies the suggestion as it is now, not
   a person. When the address becomes a contact, that uid matches nothing.
   So for a card with `numerique.gouv.fr:isOther`, send its address
   (`email`, and `name`) instead. An app never needs to keep that uid.
@@ -262,16 +263,16 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   sees with that address, their own cards before the organization's, then a
   group with that address (a shared mailbox). The user's own address is
   ignored.
-- **Other contacts**: an address that matches no contact and no group goes
-  to the **other contacts** of the user. They are private to the user and
+- **Correspondents**: an address that matches no contact and no group goes
+  to the **correspondents** of the user. They are private to the user and
   are not in the address book, but the search suggests them. Only the kinds
   that collect create one (see [Interaction kinds](#interaction-kinds); not
   `email_received`: anyone can send an email); the other kinds only add to
   an existing one. `name` names
-  a new other contact. When a contact that the user sees gets the address,
-  the other contact goes away a few seconds later (a background task), and
+  a new correspondent. When a contact that the user sees gets the address,
+  the correspondent goes away a few seconds later (a background task), and
   the contact gets its score. Contacts
-  identifies an other contact by the user and the normalized address
+  identifies a correspondent by the user and the normalized address
   (lower case). The report of an address and this merge do not run at the
   same time, so no score is lost or counted twice.
 
@@ -301,7 +302,7 @@ event.
 
 `INTERACTION_KINDS` sets the weights and the kinds that collect, for
 example `{"share": {"weight": 1.0, "collects": True}, ...}`. A kind that
-collects adds an unknown address to the other contacts of the user. Like
+collects adds an unknown address to the correspondents of the user. Like
 `EXTERNAL_API`, the value is a Python dict literal, and it replaces the
 whole default. Thus the value must list each kind, with its `collects`. A kind that is not in the value answers **400**. A weight of `0`
 adds nothing to the score. But Contacts still records the interaction, and
@@ -342,11 +343,11 @@ channel only acts for its organization's users. With a user token,
 ```
 
 - **`201`** with the card of a new personal contact of the user. `name` is
-  optional: without it the contact shows its address. The other contact with
+  optional: without it the contact shows its address. The correspondent with
   this address, if any, goes away. The new contact gets its score.
 - **`200`** with the card of the contact the user already sees under that address,
   their own or the organization's: calling twice is harmless. That contact
-  gets the score of the other contact with this address, if any.
+  gets the score of the correspondent with this address, if any.
 - **`400`** for an invalid address or the user's own.
 
 A new contact gets a one-time boost in the ranking (`added_as_contact`):
@@ -395,10 +396,10 @@ a year ago. The decay is applied in SQL when reading: no background
 job. A pick of an overlay is stored on the row it covers, like group
 memberships, so the history survives dropping the overlay.
 
-The search multiplies the rank of an other contact by
-`OTHER_CONTACTS_RANK_WEIGHT` (0.5). So a saved contact comes before an
-other contact with the same score. The stored score does not change. When
-the other contact becomes a contact, the contact gets the whole score.
+The search multiplies the rank of a correspondent by
+`CORRESPONDENTS_RANK_WEIGHT` (0.5). So a saved contact comes before a
+correspondent with the same score. The stored score does not change. When
+the correspondent becomes a contact, the contact gets the whole score.
 
 ## Performance
 

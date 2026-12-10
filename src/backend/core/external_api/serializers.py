@@ -157,7 +157,7 @@ class ContactCardSerializer(_CardSerializer):
             ),
             "isOther": serializers.BooleanField(
                 required=False,
-                help_text="Only on an other contact, as true: an address the "
+                help_text="Only on a correspondent, as true: an address the "
                 "user interacted with, not in their address book.",
             ),
             "source": serializers.CharField(
@@ -263,7 +263,7 @@ class InteractionItemSerializer(serializers.Serializer):
     ``{"uid": …}`` for a card picked from the search, of any kind (their
     ids never collide); ``{"email": …}`` when the app only knows the
     address: Contacts finds the contact or group behind it, or else keeps
-    the address in the user's other contacts, with ``name``.
+    the address in the user's correspondents, with ``name``.
     """
 
     uid = serializers.CharField(
@@ -275,7 +275,7 @@ class InteractionItemSerializer(serializers.Serializer):
         allow_blank=True,
         max_length=255,
         help_text="With email: the name the app shows for the address. "
-        "It names a new other contact.",
+        "It names a new correspondent.",
     )
 
     def validate(self, attrs):

@@ -17,7 +17,7 @@ router.register("contacts", viewsets.ContactViewSet, basename="contacts")
 router.register("groups", viewsets.ContactGroupViewSet, basename="groups")
 router.register("labels", viewsets.ContactLabelViewSet, basename="labels")
 router.register(
-    "other-contacts", viewsets.CorrespondentViewSet, basename="other-contacts"
+    "correspondents", viewsets.CorrespondentViewSet, basename="correspondents"
 )
 router.register("channels", ChannelViewSet, basename="channels")
 

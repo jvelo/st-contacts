@@ -1,4 +1,4 @@
-"""Other contacts: the addresses a user interacts with but has no contact for.
+"""Correspondents: the addresses a user interacts with but has no contact for.
 
 A ``Correspondent`` holds one of them. Interactions reported by address
 create it (for the kinds that collect, see ``interactions.collects``), and
@@ -175,9 +175,9 @@ def reconcile_contact(contact_id, user_id=None):
 
 
 def promote(user, correspondent_id, address, create):
-    """Make sure *user* has a contact for an other contact, with its score.
+    """Make sure *user* has a contact for a correspondent, with its score.
 
-    *correspondent_id* names the other contact, and *address* is its address
+    *correspondent_id* names the correspondent, and *address* is its address
     as the user saw it. Under the user lock, the address is looked up again
     (the correspondent's own address, while it exists). When the user sees a
     card under it, that card is the contact. Else, if the correspondent

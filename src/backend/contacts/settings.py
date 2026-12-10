@@ -747,7 +747,7 @@ class Base(Configuration):
     )
     # What one interaction of each kind adds to the score: writing to
     # someone says more than receiving mail from them. A kind with
-    # "collects" adds an unknown address to the user's other contacts. An
+    # "collects" adds an unknown address to the user's correspondents. An
     # email received does not: anyone can send one.
     INTERACTION_KINDS = values.DictValue(
         default={
@@ -761,11 +761,11 @@ class Base(Configuration):
         environ_name="INTERACTION_KINDS",
         environ_prefix=None,
     )
-    # Factor on the rank of an other contact in the search: below 1, a saved
+    # Factor on the rank of a correspondent in the search: below 1, a saved
     # contact with the same score comes first. The stored score stays whole.
     # 0 or more.
-    OTHER_CONTACTS_RANK_WEIGHT = values.FloatValue(
-        0.5, environ_name="OTHER_CONTACTS_RANK_WEIGHT", environ_prefix=None
+    CORRESPONDENTS_RANK_WEIGHT = values.FloatValue(
+        0.5, environ_name="CORRESPONDENTS_RANK_WEIGHT", environ_prefix=None
     )
     # An interaction with more people than this (a mass mailing, a share
     # with a whole team) weighs threshold / n per person.
@@ -852,8 +852,8 @@ class Base(Configuration):
                 "OIDC_ALLOW_DUPLICATE_EMAILS cannot be set to True simultaneously. "
             )
 
-        if cls.OTHER_CONTACTS_RANK_WEIGHT < 0:
-            raise ValueError("OTHER_CONTACTS_RANK_WEIGHT must be 0 or more.")
+        if cls.CORRESPONDENTS_RANK_WEIGHT < 0:
+            raise ValueError("CORRESPONDENTS_RANK_WEIGHT must be 0 or more.")
 
         # pylint: disable-next=no-member
         claims = cls.ENTITLEMENTS_BACKEND_PARAMETERS.get("oidc_claims") or []

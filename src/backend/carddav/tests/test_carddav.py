@@ -1571,7 +1571,7 @@ def test_put_update_takes_the_other_contact_over(
     assert not models.Correspondent.objects.exists()
 
 
-def test_other_contacts_are_not_served(auth, user):
+def test_correspondents_are_not_served(auth, user):
     correspondents.find(user, "sam@example.org", name="Sam", create=True)
 
     response = dav(Client(), "PROPFIND", PERSONAL, headers=auth, depth="1")

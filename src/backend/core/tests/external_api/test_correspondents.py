@@ -1,4 +1,4 @@
-"""Other contacts: unknown addresses kept from interactions, in the search."""
+"""Correspondents: unknown addresses kept from interactions, in the search."""
 
 import datetime
 import threading
@@ -51,7 +51,7 @@ def _results(response):
 
 
 def test_an_unknown_address_becomes_an_other_contact(messages_api, user):
-    """An unknown address becomes an other contact, with its score."""
+    """An unknown address becomes a correspondent, with its score."""
     _send(messages_api, {"email": "Stranger@Example.org", "name": "Sam Stranger"})
 
     correspondent = models.Correspondent.objects.get()
@@ -76,7 +76,7 @@ def test_an_unknown_address_becomes_an_other_contact(messages_api, user):
 
 
 def test_the_same_address_twice_is_one_other_contact(messages_api):
-    """The same address reported twice is one other contact, picked twice."""
+    """The same address reported twice is one correspondent, picked twice."""
     _send(messages_api, {"email": "sam@example.org"})
     _send(messages_api, {"email": "SAM@example.org"})
 
@@ -94,7 +94,7 @@ def test_find_creates_one_correspondent_only(user):
 
 
 def test_the_first_name_stays(messages_api):
-    """A later name does not replace the name of an other contact."""
+    """A later name does not replace the name of a correspondent."""
     _send(messages_api, {"email": "sam@example.org"})
     _send(messages_api, {"email": "sam@example.org", "name": "Sam"})
     _send(messages_api, {"email": "sam@example.org", "name": "Samuel"})
@@ -106,7 +106,7 @@ def test_the_first_name_stays(messages_api):
 
 
 def test_a_kind_off_the_list_creates_nothing(messages_api):
-    """An email received does not create an other contact."""
+    """An email received does not create a correspondent."""
     _send(messages_api, {"email": "spam@example.org"}, kind="email_received")
 
     assert not models.Correspondent.objects.exists()
@@ -114,14 +114,14 @@ def test_a_kind_off_the_list_creates_nothing(messages_api):
 
 
 def test_a_kind_off_the_list_counts_on_an_existing_correspondent(messages_api):
-    """An email received still counts on an other contact that exists."""
+    """An email received still counts on a correspondent that exists."""
     _send(messages_api, {"email": "sam@example.org"})
     _send(messages_api, {"email": "sam@example.org"}, kind="email_received")
 
     assert models.Interaction.objects.get().count == 2
 
 
-def test_the_kinds_that_collect_create_other_contacts(messages_api, settings):
+def test_the_kinds_that_collect_create_correspondents(messages_api, settings):
     """Only the kinds with "collects" in INTERACTION_KINDS create one."""
     settings.INTERACTION_KINDS = {
         **settings.INTERACTION_KINDS,
@@ -137,7 +137,7 @@ def test_the_kinds_that_collect_create_other_contacts(messages_api, settings):
 
 
 def test_the_users_own_address_creates_nothing(messages_api, user):
-    """The user's own address never becomes an other contact."""
+    """The user's own address never becomes a correspondent."""
     _send(messages_api, {"email": user.email.upper()})
 
     assert not models.Correspondent.objects.exists()
@@ -167,7 +167,7 @@ def test_another_users_contact_is_unknown(messages_api, user):
 
 
 def test_a_uid_of_a_correspondent_counts_on_it(api, user):
-    """The uid of an other contact's card counts on that other contact."""
+    """The uid of a correspondent's card counts on that correspondent."""
     correspondent = _correspondent(user, "sam@example.org")
 
     _send(api, {"uid": uid(correspondent)}, kind="share")
@@ -176,7 +176,7 @@ def test_a_uid_of_a_correspondent_counts_on_it(api, user):
 
 
 def test_a_uid_of_another_users_correspondent_is_ignored(api, user):
-    """The uid of another user's other contact is ignored."""
+    """The uid of another user's correspondent is ignored."""
     other = factories.UserFactory(organization=user.organization)
     correspondent = _correspondent(other, "sam@example.org")
 
@@ -190,7 +190,7 @@ def test_a_uid_of_another_users_correspondent_is_ignored(api, user):
 
 
 def test_the_search_returns_an_other_contact_with_the_flag(api, user):
-    """The search returns an other contact, flagged isOther."""
+    """The search returns a correspondent, flagged isOther."""
     correspondent = _correspondent(
         user, "sam.stranger@example.org", name="Sam Stranger"
     )
@@ -219,8 +219,8 @@ def test_contact_cards_have_no_other_flag(api, user):
     assert "numerique.gouv.fr:isOther" not in card
 
 
-def test_other_contacts_rank_with_the_contacts(api, user):
-    """Other contacts rank with the contacts, by score."""
+def test_correspondents_rank_with_the_contacts(api, user):
+    """Correspondents rank with the contacts, by score."""
     bob = contact(user, full_name="Bob", emails=("bob@example.org",))
     models.Interaction.record(user, contact=bob, weight=2.0)
     _correspondent(user, "often@example.org", score=5.0)
@@ -263,7 +263,7 @@ def test_an_other_contact_with_more_than_twice_the_score_comes_first(api, user):
 )
 def test_the_setting_sets_the_weight(api, user, settings, weight, first):
     """Sam's 3 counts as 3, 1.5 or 0 against Bob's 2."""
-    settings.OTHER_CONTACTS_RANK_WEIGHT = weight
+    settings.CORRESPONDENTS_RANK_WEIGHT = weight
     bob = contact(user, full_name="Bob", emails=("bob@example.org",))
     models.Interaction.record(user, contact=bob, weight=2.0)
     _correspondent(user, "sam@example.org", score=3.0)
@@ -299,7 +299,7 @@ def test_a_promoted_contact_ranks_with_its_whole_score(
 
 
 def test_a_query_matches_an_other_contact_by_name_or_address(api, user):
-    """A query matches an other contact on its name or address."""
+    """A query matches a correspondent on its name or address."""
     _correspondent(user, "sam@example.org", name="Sam Stranger")
     _correspondent(user, "ann@stranger.example")
 
@@ -308,15 +308,15 @@ def test_a_query_matches_an_other_contact_by_name_or_address(api, user):
     assert set(names) == {"ann@stranger.example", "Sam Stranger"}
 
 
-def test_the_group_kind_leaves_other_contacts_out(api, user):
-    """A search for groups only leaves other contacts out."""
+def test_the_group_kind_leaves_correspondents_out(api, user):
+    """A search for groups only leaves correspondents out."""
     _correspondent(user, "sam@example.org")
 
     assert _results(api.get(SEARCH, {"kind": "group"})) == []
 
 
-def test_another_users_other_contacts_are_not_found(api, user):
-    """The search never returns another user's other contacts."""
+def test_another_users_correspondents_are_not_found(api, user):
+    """The search never returns another user's correspondents."""
     _correspondent(
         factories.UserFactory(organization=user.organization), "sam@example.org"
     )
@@ -325,7 +325,7 @@ def test_another_users_other_contacts_are_not_found(api, user):
 
 
 def test_a_search_uid_round_trips(api, user):
-    """A card from the search names the other contact in /interactions/."""
+    """A card from the search names the correspondent in /interactions/."""
     _correspondent(user, "sam@example.org")
     (card,) = _results(api.get(SEARCH, {"q": "sam"}))
 
@@ -348,7 +348,7 @@ def test_the_schema_documents_the_flag():
 
 
 def test_add_as_contact_takes_the_other_contact_over(api, user):
-    """ "Add as contact" moves the score and deletes the other contact."""
+    """ "Add as contact" moves the score and deletes the correspondent."""
     _correspondent(user, "sam@example.org", name="Sam", score=3.0)
 
     response = api.post(ADD, {"email": "sam@example.org"}, format="json")
@@ -358,7 +358,7 @@ def test_add_as_contact_takes_the_other_contact_over(api, user):
     created = models.Contact.objects.get()
     interaction = models.Interaction.objects.get(user=user)
     assert interaction.contact == created
-    # The other contact's score plus the "added_as_contact" boost.
+    # The correspondent's score plus the "added_as_contact" boost.
     assert interaction.score == pytest.approx(5.0)
     assert interaction.count == 2
     assert vendor(response.json(), "isOrg") is False
@@ -427,7 +427,7 @@ def test_add_as_contact_waits_for_a_save_of_the_address(api, user):
 
 
 def test_an_address_too_long_to_keep_is_refused(messages_api):
-    """The address of an other contact has at most 254 characters."""
+    """The address of a correspondent has at most 254 characters."""
     address = f"{'a' * 64}@{'b' * 60}.{'c' * 60}.{'d' * 60}.{'e' * 10}.org"
     assert len(address) > 254
 

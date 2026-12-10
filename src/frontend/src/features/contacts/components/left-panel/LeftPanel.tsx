@@ -1,6 +1,6 @@
 /**
  * Sidebar: "Nouveau" menu, then the address book, groups and favorites
- * trees and the other contacts, then the trash.
+ * trees and "Other contacts", then the trash.
  */
 
 import { useState } from "react";

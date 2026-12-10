@@ -6,14 +6,14 @@
 import type { ContactRequest } from "./contact_request";
 
 /**
- * The body of a promotion of an other contact (documentation only).
+ * The body of a promotion of a correspondent (documentation only).
  *
  * The view checks ``contact`` with ``ContactSerializer`` and the user's
  * context, so its labels are the user's.
  */
 export interface PromoteCorrespondentRequest {
   /**
-   * The address of the other contact, as listed. It finds the contact that took it over, when the other contact is gone.
+   * The address of the correspondent, as listed. It finds the contact that took it over, when the correspondent is gone.
    * @minLength 1
    * @maxLength 254
    */

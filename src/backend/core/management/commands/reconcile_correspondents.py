@@ -1,4 +1,4 @@
-"""Management command merging the other contacts that a contact now covers.
+"""Management command merging the correspondents that a contact now covers.
 
 A contact write queues this merge in a task (see
 ``core.services.correspondents``). The command does it again for every
@@ -13,16 +13,16 @@ from core.services import correspondents
 
 
 class Command(BaseCommand):
-    """Merge each other contact whose address now resolves to a contact."""
+    """Merge each correspondent whose address now resolves to a contact."""
 
-    help = "Merge the other contacts whose address now resolves to a contact."
+    help = "Merge the correspondents whose address now resolves to a contact."
 
     def handle(self, *args, **options):
-        """Run the merge for each user with other contacts."""
+        """Run the merge for each user with correspondents."""
         merged = 0
         for user in User.objects.filter(correspondents__isnull=False).distinct():
             try:
                 merged += correspondents.reconcile(user)
             except PermissionDenied:
                 continue
-        self.stdout.write(self.style.SUCCESS(f"Merged {merged} other contact(s)."))
+        self.stdout.write(self.style.SUCCESS(f"Merged {merged} correspondent(s)."))

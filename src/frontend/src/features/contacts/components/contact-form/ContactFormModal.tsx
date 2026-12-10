@@ -25,7 +25,7 @@ import {
   useCreateContact,
   useForkContact,
   useLabels,
-  usePromoteOtherContact,
+  usePromoteCorrespondent,
   useUpdateContact,
 } from "../../hooks/useContactsQueries";
 import { composedNameOf, isOrganization } from "../../utils";
@@ -177,7 +177,7 @@ interface ContactFormModalProps {
   /** Values of a new contact, when `contact` is null. */
   prefill?: Partial<Contact>;
   /**
-   * The other contact that the new contact replaces, with its address: the
+   * The correspondent that the new contact replaces, with its address: the
    * server creates a personal contact with its score, or returns the
    * contact the user already has under that address.
    */
@@ -199,7 +199,7 @@ export const ContactFormModal = ({
   const createContact = useCreateContact();
   const updateContact = useUpdateContact();
   const forkContact = useForkContact();
-  const promoteOtherContact = usePromoteOtherContact();
+  const promoteCorrespondent = usePromoteCorrespondent();
   const { labels } = useLabels();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -287,7 +287,7 @@ export const ContactFormModal = ({
     createContact.isPending ||
     updateContact.isPending ||
     forkContact.isPending ||
-    promoteOtherContact.isPending;
+    promoteCorrespondent.isPending;
   const { user } = useAuth();
   const [shareOnCreate, setShareOnCreate] = useState(false);
   // Editing a shared contact itself (administrators), or creating one.
@@ -345,7 +345,7 @@ export const ContactFormModal = ({
       } else if (isEdit) {
         saved = await updateContact.mutateAsync({ id: contact.id, data: payload });
       } else if (promote) {
-        saved = await promoteOtherContact.mutateAsync({
+        saved = await promoteCorrespondent.mutateAsync({
           id: promote.id,
           data: { email: promote.email, contact: payload },
         });

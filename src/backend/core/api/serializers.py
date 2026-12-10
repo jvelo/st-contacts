@@ -131,7 +131,7 @@ def _typed_values():
 
 
 class CorrespondentSerializer(serializers.ModelSerializer):
-    """Serialize an other contact: an address the user interacted with."""
+    """Serialize a correspondent: an address the user interacted with."""
 
     email = serializers.CharField(source="value", read_only=True)
 
@@ -801,7 +801,7 @@ class ConfigSerializer(serializers.Serializer):  # pylint: disable=abstract-meth
 
 
 class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable=abstract-method
-    """The body of a promotion of an other contact (documentation only).
+    """The body of a promotion of a correspondent (documentation only).
 
     The view checks ``contact`` with ``ContactSerializer`` and the user's
     context, so its labels are the user's.
@@ -810,8 +810,8 @@ class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable
     email = serializers.EmailField(
         max_length=254,
         help_text=(
-            "The address of the other contact, as listed. It finds the contact "
-            "that took it over, when the other contact is gone."
+            "The address of the correspondent, as listed. It finds the contact "
+            "that took it over, when the correspondent is gone."
         ),
     )
     contact = ContactSerializer(help_text="The new contact (personal).")

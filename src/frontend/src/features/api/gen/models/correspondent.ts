@@ -5,7 +5,7 @@
  */
 
 /**
- * Serialize an other contact: an address the user interacted with.
+ * Serialize a correspondent: an address the user interacted with.
  */
 export interface Correspondent {
   /** primary key for the record as UUID */

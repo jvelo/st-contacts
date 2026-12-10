@@ -21,7 +21,7 @@ import type {
 
 import type {
   Contact,
-  OtherContactsListParams,
+  CorrespondentsListParams,
   PaginatedCorrespondentList,
   PromoteCorrespondentRequest,
 } from "../models";
@@ -46,18 +46,18 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type otherContactsListResponse200 = {
+export type correspondentsListResponse200 = {
   data: PaginatedCorrespondentList;
   status: 200;
 };
 
-export type otherContactsListResponseSuccess = otherContactsListResponse200 & {
+export type correspondentsListResponseSuccess = correspondentsListResponse200 & {
   headers: Headers;
 };
 
-export type otherContactsListResponse = otherContactsListResponseSuccess;
+export type correspondentsListResponse = correspondentsListResponseSuccess;
 
-export const getOtherContactsListUrl = (params?: OtherContactsListParams) => {
+export const getCorrespondentsListUrl = (params?: CorrespondentsListParams) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -69,72 +69,74 @@ export const getOtherContactsListUrl = (params?: OtherContactsListParams) => {
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/api/v1.0/other-contacts/?${stringifiedParams}`
-    : `/api/v1.0/other-contacts/`;
+    ? `/api/v1.0/correspondents/?${stringifiedParams}`
+    : `/api/v1.0/correspondents/`;
 };
 
 /**
- * The user's other contacts: addresses they interacted with in other apps.
+ * The user's correspondents: addresses they interacted with in other apps.
+ *
+ * The web app shows them as "Other contacts".
  *
  * Listed by rank, as the search ranks them. A delete removes the address
  * and its score. A promotion adds it to the user's contacts, with its
  * score.
  */
-export const otherContactsList = async (
-  params?: OtherContactsListParams,
+export const correspondentsList = async (
+  params?: CorrespondentsListParams,
   options?: Parameters<typeof fetchAPI>[1],
-): Promise<otherContactsListResponse> => {
-  return fetchAPI<otherContactsListResponse>(getOtherContactsListUrl(params), {
+): Promise<correspondentsListResponse> => {
+  return fetchAPI<correspondentsListResponse>(getCorrespondentsListUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getOtherContactsListQueryKey = (params?: OtherContactsListParams) => {
-  return [`/api/v1.0/other-contacts/`, ...(params ? [params] : [])] as const;
+export const getCorrespondentsListQueryKey = (params?: CorrespondentsListParams) => {
+  return [`/api/v1.0/correspondents/`, ...(params ? [params] : [])] as const;
 };
 
-export const getOtherContactsListQueryOptions = <
-  TData = Awaited<ReturnType<typeof otherContactsList>>,
+export const getCorrespondentsListQueryOptions = <
+  TData = Awaited<ReturnType<typeof correspondentsList>>,
   TError = ErrorType<unknown>,
 >(
-  params?: OtherContactsListParams,
+  params?: CorrespondentsListParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof otherContactsList>>, TError, TData>>;
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof correspondentsList>>, TError, TData>>;
     request?: SecondParameter<typeof fetchAPI>;
   },
 ) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getOtherContactsListQueryKey(params);
+  const queryKey = queryOptions?.queryKey ?? getCorrespondentsListQueryKey(params);
 
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof otherContactsList>>> = ({ signal }) =>
-    otherContactsList(params, { signal, ...requestOptions });
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof correspondentsList>>> = ({ signal }) =>
+    correspondentsList(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof otherContactsList>>,
+    Awaited<ReturnType<typeof correspondentsList>>,
     TError,
     TData
   > & { queryKey: DataTag<QueryKey, TData, TError> };
 };
 
-export type OtherContactsListQueryResult = NonNullable<
-  Awaited<ReturnType<typeof otherContactsList>>
+export type CorrespondentsListQueryResult = NonNullable<
+  Awaited<ReturnType<typeof correspondentsList>>
 >;
-export type OtherContactsListQueryError = ErrorType<unknown>;
+export type CorrespondentsListQueryError = ErrorType<unknown>;
 
-export function useOtherContactsList<
-  TData = Awaited<ReturnType<typeof otherContactsList>>,
+export function useCorrespondentsList<
+  TData = Awaited<ReturnType<typeof correspondentsList>>,
   TError = ErrorType<unknown>,
 >(
-  params: undefined | OtherContactsListParams,
+  params: undefined | CorrespondentsListParams,
   options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof otherContactsList>>, TError, TData>> &
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof correspondentsList>>, TError, TData>> &
       Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof otherContactsList>>,
+          Awaited<ReturnType<typeof correspondentsList>>,
           TError,
-          Awaited<ReturnType<typeof otherContactsList>>
+          Awaited<ReturnType<typeof correspondentsList>>
         >,
         "initialData"
       >;
@@ -142,18 +144,20 @@ export function useOtherContactsList<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useOtherContactsList<
-  TData = Awaited<ReturnType<typeof otherContactsList>>,
+export function useCorrespondentsList<
+  TData = Awaited<ReturnType<typeof correspondentsList>>,
   TError = ErrorType<unknown>,
 >(
-  params?: OtherContactsListParams,
+  params?: CorrespondentsListParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof otherContactsList>>, TError, TData>> &
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof correspondentsList>>, TError, TData>
+    > &
       Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof otherContactsList>>,
+          Awaited<ReturnType<typeof correspondentsList>>,
           TError,
-          Awaited<ReturnType<typeof otherContactsList>>
+          Awaited<ReturnType<typeof correspondentsList>>
         >,
         "initialData"
       >;
@@ -161,30 +165,30 @@ export function useOtherContactsList<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-export function useOtherContactsList<
-  TData = Awaited<ReturnType<typeof otherContactsList>>,
+export function useCorrespondentsList<
+  TData = Awaited<ReturnType<typeof correspondentsList>>,
   TError = ErrorType<unknown>,
 >(
-  params?: OtherContactsListParams,
+  params?: CorrespondentsListParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof otherContactsList>>, TError, TData>>;
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof correspondentsList>>, TError, TData>>;
     request?: SecondParameter<typeof fetchAPI>;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
-export function useOtherContactsList<
-  TData = Awaited<ReturnType<typeof otherContactsList>>,
+export function useCorrespondentsList<
+  TData = Awaited<ReturnType<typeof correspondentsList>>,
   TError = ErrorType<unknown>,
 >(
-  params?: OtherContactsListParams,
+  params?: CorrespondentsListParams,
   options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof otherContactsList>>, TError, TData>>;
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof correspondentsList>>, TError, TData>>;
     request?: SecondParameter<typeof fetchAPI>;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getOtherContactsListQueryOptions(params, options);
+  const queryOptions = getCorrespondentsListQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -193,58 +197,60 @@ export function useOtherContactsList<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export type otherContactsDestroyResponse204 = {
+export type correspondentsDestroyResponse204 = {
   data: void;
   status: 204;
 };
 
-export type otherContactsDestroyResponseSuccess = otherContactsDestroyResponse204 & {
+export type correspondentsDestroyResponseSuccess = correspondentsDestroyResponse204 & {
   headers: Headers;
 };
 
-export type otherContactsDestroyResponse = otherContactsDestroyResponseSuccess;
+export type correspondentsDestroyResponse = correspondentsDestroyResponseSuccess;
 
-export const getOtherContactsDestroyUrl = (id: string) => {
-  return `/api/v1.0/other-contacts/${id}/`;
+export const getCorrespondentsDestroyUrl = (id: string) => {
+  return `/api/v1.0/correspondents/${id}/`;
 };
 
 /**
- * The user's other contacts: addresses they interacted with in other apps.
+ * The user's correspondents: addresses they interacted with in other apps.
+ *
+ * The web app shows them as "Other contacts".
  *
  * Listed by rank, as the search ranks them. A delete removes the address
  * and its score. A promotion adds it to the user's contacts, with its
  * score.
  */
-export const otherContactsDestroy = async (
+export const correspondentsDestroy = async (
   id: string,
   options?: Parameters<typeof fetchAPI>[1],
-): Promise<otherContactsDestroyResponse> => {
-  return fetchAPI<otherContactsDestroyResponse>(getOtherContactsDestroyUrl(id), {
+): Promise<correspondentsDestroyResponse> => {
+  return fetchAPI<correspondentsDestroyResponse>(getCorrespondentsDestroyUrl(id), {
     ...options,
     method: "DELETE",
   });
 };
 
-export const getOtherContactsDestroyMutationKey = () => ["otherContactsDestroy"] as const;
+export const getCorrespondentsDestroyMutationKey = () => ["correspondentsDestroy"] as const;
 
-export const getOtherContactsDestroyMutationOptions = <
+export const getCorrespondentsDestroyMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof otherContactsDestroy>>,
+    Awaited<ReturnType<typeof correspondentsDestroy>>,
     TError,
-    OtherContactsDestroyMutationVariables,
+    CorrespondentsDestroyMutationVariables,
     TContext
   >;
   request?: SecondParameter<typeof fetchAPI>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof otherContactsDestroy>>,
+  Awaited<ReturnType<typeof correspondentsDestroy>>,
   TError,
-  OtherContactsDestroyMutationVariables,
+  CorrespondentsDestroyMutationVariables,
   TContext
 > => {
-  const mutationKey = getOtherContactsDestroyMutationKey();
+  const mutationKey = getCorrespondentsDestroyMutationKey();
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
       ? options
@@ -252,80 +258,80 @@ export const getOtherContactsDestroyMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof otherContactsDestroy>>,
-    OtherContactsDestroyMutationVariables
+    Awaited<ReturnType<typeof correspondentsDestroy>>,
+    CorrespondentsDestroyMutationVariables
   > = (props) => {
     const { id } = props ?? {};
 
-    return otherContactsDestroy(id, requestOptions);
+    return correspondentsDestroy(id, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type OtherContactsDestroyMutationResult = NonNullable<
-  Awaited<ReturnType<typeof otherContactsDestroy>>
+export type CorrespondentsDestroyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof correspondentsDestroy>>
 >;
 
-export type OtherContactsDestroyMutationError = ErrorType<unknown>;
-export type OtherContactsDestroyMutationVariables = { id: string };
+export type CorrespondentsDestroyMutationError = ErrorType<unknown>;
+export type CorrespondentsDestroyMutationVariables = { id: string };
 
-export const useOtherContactsDestroy = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useCorrespondentsDestroy = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof otherContactsDestroy>>,
+      Awaited<ReturnType<typeof correspondentsDestroy>>,
       TError,
-      OtherContactsDestroyMutationVariables,
+      CorrespondentsDestroyMutationVariables,
       TContext
     >;
     request?: SecondParameter<typeof fetchAPI>;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof otherContactsDestroy>>,
+  Awaited<ReturnType<typeof correspondentsDestroy>>,
   TError,
-  OtherContactsDestroyMutationVariables,
+  CorrespondentsDestroyMutationVariables,
   TContext
 > => {
-  return useMutation(getOtherContactsDestroyMutationOptions(options), queryClient);
+  return useMutation(getCorrespondentsDestroyMutationOptions(options), queryClient);
 };
-export type otherContactsPromoteCreateResponse200 = {
+export type correspondentsPromoteCreateResponse200 = {
   data: Contact;
   status: 200;
 };
 
-export type otherContactsPromoteCreateResponse201 = {
+export type correspondentsPromoteCreateResponse201 = {
   data: Contact;
   status: 201;
 };
 
-export type otherContactsPromoteCreateResponseSuccess = (
-  | otherContactsPromoteCreateResponse200
-  | otherContactsPromoteCreateResponse201
+export type correspondentsPromoteCreateResponseSuccess = (
+  | correspondentsPromoteCreateResponse200
+  | correspondentsPromoteCreateResponse201
 ) & {
   headers: Headers;
 };
 
-export type otherContactsPromoteCreateResponse = otherContactsPromoteCreateResponseSuccess;
+export type correspondentsPromoteCreateResponse = correspondentsPromoteCreateResponseSuccess;
 
-export const getOtherContactsPromoteCreateUrl = (id: string) => {
-  return `/api/v1.0/other-contacts/${id}/promote/`;
+export const getCorrespondentsPromoteCreateUrl = (id: string) => {
+  return `/api/v1.0/correspondents/${id}/promote/`;
 };
 
 /**
- * Add this other contact to the user's contacts, with its score.
+ * Add this correspondent to the user's contacts, with its score.
  *
  * ``201`` with the new contact, made from ``contact``. When the user
  * already sees a contact under the address, its score goes to that
  * contact instead, and ``200`` returns it. So does a retry, also after
- * the other contact went away: ``email`` finds the contact then.
- * ``404`` when the other contact is gone and no contact has ``email``.
+ * the correspondent went away: ``email`` finds the contact then.
+ * ``404`` when the correspondent is gone and no contact has ``email``.
  */
-export const otherContactsPromoteCreate = async (
+export const correspondentsPromoteCreate = async (
   id: string,
   promoteCorrespondentRequest: PromoteCorrespondentRequest,
   options?: Parameters<typeof fetchAPI>[1],
-): Promise<otherContactsPromoteCreateResponse> => {
+): Promise<correspondentsPromoteCreateResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit["headers"]>,
   ): Record<string, string | readonly string[]> => {
@@ -345,7 +351,7 @@ export const otherContactsPromoteCreate = async (
     }
     return headers;
   };
-  return fetchAPI<otherContactsPromoteCreateResponse>(getOtherContactsPromoteCreateUrl(id), {
+  return fetchAPI<correspondentsPromoteCreateResponse>(getCorrespondentsPromoteCreateUrl(id), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
@@ -353,27 +359,27 @@ export const otherContactsPromoteCreate = async (
   });
 };
 
-export const getOtherContactsPromoteCreateMutationKey = () =>
-  ["otherContactsPromoteCreate"] as const;
+export const getCorrespondentsPromoteCreateMutationKey = () =>
+  ["correspondentsPromoteCreate"] as const;
 
-export const getOtherContactsPromoteCreateMutationOptions = <
+export const getCorrespondentsPromoteCreateMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+    Awaited<ReturnType<typeof correspondentsPromoteCreate>>,
     TError,
-    OtherContactsPromoteCreateMutationVariables,
+    CorrespondentsPromoteCreateMutationVariables,
     TContext
   >;
   request?: SecondParameter<typeof fetchAPI>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+  Awaited<ReturnType<typeof correspondentsPromoteCreate>>,
   TError,
-  OtherContactsPromoteCreateMutationVariables,
+  CorrespondentsPromoteCreateMutationVariables,
   TContext
 > => {
-  const mutationKey = getOtherContactsPromoteCreateMutationKey();
+  const mutationKey = getCorrespondentsPromoteCreateMutationKey();
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
       ? options
@@ -381,43 +387,43 @@ export const getOtherContactsPromoteCreateMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
-    OtherContactsPromoteCreateMutationVariables
+    Awaited<ReturnType<typeof correspondentsPromoteCreate>>,
+    CorrespondentsPromoteCreateMutationVariables
   > = (props) => {
     const { id, data } = props ?? {};
 
-    return otherContactsPromoteCreate(id, data, requestOptions);
+    return correspondentsPromoteCreate(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type OtherContactsPromoteCreateMutationResult = NonNullable<
-  Awaited<ReturnType<typeof otherContactsPromoteCreate>>
+export type CorrespondentsPromoteCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof correspondentsPromoteCreate>>
 >;
-export type OtherContactsPromoteCreateMutationBody = PromoteCorrespondentRequest;
-export type OtherContactsPromoteCreateMutationError = ErrorType<unknown>;
-export type OtherContactsPromoteCreateMutationVariables = {
+export type CorrespondentsPromoteCreateMutationBody = PromoteCorrespondentRequest;
+export type CorrespondentsPromoteCreateMutationError = ErrorType<unknown>;
+export type CorrespondentsPromoteCreateMutationVariables = {
   id: string;
   data: PromoteCorrespondentRequest;
 };
 
-export const useOtherContactsPromoteCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useCorrespondentsPromoteCreate = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+      Awaited<ReturnType<typeof correspondentsPromoteCreate>>,
       TError,
-      OtherContactsPromoteCreateMutationVariables,
+      CorrespondentsPromoteCreateMutationVariables,
       TContext
     >;
     request?: SecondParameter<typeof fetchAPI>;
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof otherContactsPromoteCreate>>,
+  Awaited<ReturnType<typeof correspondentsPromoteCreate>>,
   TError,
-  OtherContactsPromoteCreateMutationVariables,
+  CorrespondentsPromoteCreateMutationVariables,
   TContext
 > => {
-  return useMutation(getOtherContactsPromoteCreateMutationOptions(options), queryClient);
+  return useMutation(getCorrespondentsPromoteCreateMutationOptions(options), queryClient);
 };

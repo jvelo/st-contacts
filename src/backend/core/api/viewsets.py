@@ -693,7 +693,9 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
 class CorrespondentViewSet(
     mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
 ):
-    """The user's other contacts: addresses they interacted with in other apps.
+    """The user's correspondents: addresses they interacted with in other apps.
+
+    The web app shows them as "Other contacts".
 
     Listed by rank, as the search ranks them. A delete removes the address
     and its score. A promotion adds it to the user's contacts, with its
@@ -731,13 +733,13 @@ class CorrespondentViewSet(
     )
     @action(detail=True, methods=["post"])
     def promote(self, request, pk=None):
-        """Add this other contact to the user's contacts, with its score.
+        """Add this correspondent to the user's contacts, with its score.
 
         ``201`` with the new contact, made from ``contact``. When the user
         already sees a contact under the address, its score goes to that
         contact instead, and ``200`` returns it. So does a retry, also after
-        the other contact went away: ``email`` finds the contact then.
-        ``404`` when the other contact is gone and no contact has ``email``.
+        the correspondent went away: ``email`` finds the contact then.
+        ``404`` when the correspondent is gone and no contact has ``email``.
         """
         try:
             correspondent_id = uuid.UUID(str(pk))
