@@ -263,20 +263,25 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   sees with that address, their own cards before the organization's, then a
   group with that address (a shared mailbox). The user's own address is
   ignored.
-- **Collected addresses**: Contacts keeps an address that matches no
-  contact and no group for the user. The web app shows these addresses as
-  "Other contacts". They are private to the user and are not in the address
-  book, but the search suggests them. Only the kinds that collect add an
-  address (see [Interaction kinds](#interaction-kinds); not
-  `email_received`: anyone can send an email). The other kinds only count
-  on an address that is there. `name` names a new collected address, or
-  fills its empty name. When a contact that the user sees gets the address,
-  a background task moves the score of the collected address to the
-  contact, and removes the collected address. Until then, the search can
-  suggest both. The task is best effort. Contacts identifies a collected
-  address by the user and the normalized address (lower case). The report
-  of an address and this move do not run at the same time, so no score is
-  lost.
+- **Collected addresses**: when an address matches no contact and no
+  group, Contacts can keep it for the user. This is a collected address.
+  The web app shows these addresses on the "Other contacts" page.
+  - Only the user sees their collected addresses. They are not in the
+    address book. The search suggests them.
+  - Only a kind that collects adds a new address (see
+    [Interaction kinds](#interaction-kinds)). `email_received` does not
+    collect, because anyone can send an email to the user.
+  - A kind that does not collect adds to the score of an address that
+    Contacts already keeps. It does not add a new address.
+  - `name` is the name of the person. Contacts uses it when the address
+    has no name yet. It does not replace a name.
+  - Contacts keeps one collected address for each user and address. It
+    compares addresses in lower case.
+  - When the user gets a contact with the address, a background task moves
+    the score to the contact. Then it removes the collected address. Until
+    the task runs, the search can show both. The task is best effort.
+  - A report and this move do not run at the same time, so no score is
+    lost.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
 item is exactly one `uid` or one `email` (with an optional `name`). Uids the user can't see are
