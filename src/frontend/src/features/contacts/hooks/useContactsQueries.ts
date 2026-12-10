@@ -38,6 +38,11 @@ import {
   useLabelsPartialUpdate,
 } from "@/features/api/gen/labels/labels";
 import {
+  useCorrespondentsDestroy,
+  useCorrespondentsList,
+  useCorrespondentsPromoteCreate,
+} from "@/features/api/gen/correspondents/correspondents";
+import {
   useChannelsCreate,
   useChannelsDestroy,
   useChannelsList,
@@ -109,6 +114,16 @@ export const useGroupContacts = (groupId: string | undefined) => {
   return { ...query, contacts: query.data?.data ?? [] };
 };
 
+/** The user's correspondents, by rank: the first page only. */
+export const useCorrespondents = () => {
+  const query = useCorrespondentsList({ page_size: PAGE_SIZE });
+  return {
+    ...query,
+    correspondents: query.data?.data.results ?? [],
+    count: query.data?.data.count ?? 0,
+  };
+};
+
 /** Orval keys plain queries as ["/api/v1.0/contacts/", …] but infinite ones
  *  as ["infinite", "/api/v1.0/contacts/", …]: match the URL anywhere. */
 const INVALIDATE_PREFIXES = [
@@ -116,6 +131,7 @@ const INVALIDATE_PREFIXES = [
   "/api/v1.0/groups/",
   "/api/v1.0/labels/",
   "/api/v1.0/channels/",
+  "/api/v1.0/correspondents/",
 ];
 
 const useInvalidate = () => {
@@ -162,6 +178,16 @@ export const useUnfavoriteGroup = withInvalidation(useGroupsFavoriteDestroy);
 export const useCreateLabel = withInvalidation(useLabelsCreate);
 export const useUpdateLabel = withInvalidation(useLabelsPartialUpdate);
 export const useDeleteLabel = withInvalidation(useLabelsDestroy);
+
+export const useDeleteCorrespondent = withInvalidation(useCorrespondentsDestroy);
+/**
+ * Add a correspondent to the user's contacts, with its score. A failure
+ * also refreshes the lists: the correspondent can be gone.
+ */
+export const usePromoteCorrespondent = () => {
+  const invalidate = useInvalidate();
+  return useCorrespondentsPromoteCreate({ mutation: { onSettled: invalidate } });
+};
 
 export const useCarddavChannels = () => {
   const query = useChannelsList();

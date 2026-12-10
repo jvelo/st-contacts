@@ -10,6 +10,8 @@ suggestions that you get in every La Suite app (Docs, Messages, Calendars, ...).
 - 👤 Create, edit and organize contacts, groups and labels (libellés)
 - ⭐ Favorites, search, vCard (.vcf) and CSV import/export
 - 🗑️ Trash (corbeille) with restore and a configurable retention period
+- 📨 Other contacts: the addresses you write to or share with in other
+  apps, suggested to you but kept out of your address book
 - 🏢 Organization-wide directory entries next to personal contacts
 
 ### Feed the whole Suite

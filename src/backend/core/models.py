@@ -1418,6 +1418,71 @@ class Channel(BaseModel):
         Channel.objects.filter(pk=self.pk).update(last_used_at=now)
 
 
+class CorrespondentKind(models.TextChoices):
+    """What a correspondent's value is."""
+
+    EMAIL = "email", "Email"
+
+
+class Correspondent(BaseModel):
+    """An address a user interacted with that is not in their contacts.
+
+    The "Other contacts" of the user: other Suite apps report interactions
+    with the address (``/external_api/v1.0/interactions/``), and the search
+    suggests it. It is private to the user and stays out of the address
+    book: no contact list, CardDAV, export, import match, group or label.
+    When a contact the user sees gets the address, a merge removes it. The
+    merge is best effort (see ``core.services.correspondents``).
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="correspondents"
+    )
+    kind = models.CharField(
+        max_length=16,
+        choices=CorrespondentKind.choices,
+        default=CorrespondentKind.EMAIL,
+    )
+    value = models.CharField(
+        max_length=254, help_text="Normalized: an email address is lowercase."
+    )
+    name = models.CharField(max_length=255, blank=True)
+    search_text = models.TextField(blank=True, default="", editable=False)
+    sort_key = models.CharField(max_length=255, blank=True, editable=False)
+
+    class Meta:
+        db_table = "contacts_correspondent"
+        verbose_name = "correspondent"
+        verbose_name_plural = "correspondents"
+        constraints = [
+            # Value first: also finds the correspondents of an address, any user.
+            models.UniqueConstraint(
+                fields=["value", "kind", "user"],
+                name="unique_correspondent_value_kind_user",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} → {self.value}"
+
+    @property
+    def display_name(self):
+        """The name, or the value when there is no name."""
+        return self.name or self.value
+
+    def compute_search_fields(self):
+        """Return ``(search_text, sort_key)``, as ``Contact`` stores them."""
+        return (
+            build_search_text(self.name, self.value),
+            self.display_name.lower()[:255],
+        )
+
+    def clean(self):
+        """Normalize the value and refresh the search fields."""
+        self.value = normalize_email(self.value)
+        self.search_text, self.sort_key = self.compute_search_fields()
+
+
 class InteractionQuerySet(models.QuerySet):
     """Interactions, with their rank decayed to now."""
 
@@ -1440,7 +1505,7 @@ class InteractionQuerySet(models.QuerySet):
 
 
 class Interaction(BaseModel):
-    """How often, and how recently, a user interacted with a contact or group.
+    """How often, and how recently, a user interacted with a contact, group or correspondent.
 
     Feeds the ranking of the people and groups suggested to other Suite
     apps (``/external_api/v1.0/search/``). An interaction is a share, an
@@ -1472,6 +1537,13 @@ class Interaction(BaseModel):
         blank=True,
         related_name="interactions",
     )
+    correspondent = models.ForeignKey(
+        Correspondent,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="interactions",
+    )
     count = models.PositiveIntegerField(default=0, help_text="Lifetime picks.")
     score = models.FloatField(
         default=0, help_text="Picks decayed to last_interaction_at."
@@ -1488,8 +1560,21 @@ class Interaction(BaseModel):
             models.CheckConstraint(
                 name="interaction_one_target",
                 condition=(
-                    models.Q(contact__isnull=False, group__isnull=True)
-                    | models.Q(contact__isnull=True, group__isnull=False)
+                    models.Q(
+                        contact__isnull=False,
+                        group__isnull=True,
+                        correspondent__isnull=True,
+                    )
+                    | models.Q(
+                        contact__isnull=True,
+                        group__isnull=False,
+                        correspondent__isnull=True,
+                    )
+                    | models.Q(
+                        contact__isnull=True,
+                        group__isnull=True,
+                        correspondent__isnull=False,
+                    )
                 ),
             ),
             models.UniqueConstraint(
@@ -1502,13 +1587,19 @@ class Interaction(BaseModel):
                 condition=models.Q(group__isnull=False),
                 name="unique_interaction_user_group",
             ),
+            models.UniqueConstraint(
+                fields=["user", "correspondent"],
+                condition=models.Q(correspondent__isnull=False),
+                name="unique_interaction_user_correspondent",
+            ),
         ]
         indexes = [
             models.Index(fields=["user", "-last_interaction_at"]),
         ]
 
     def __str__(self):
-        return f"{self.user_id} → {self.contact_id or self.group_id} ({self.count})"
+        target = self.contact_id or self.group_id or self.correspondent_id
+        return f"{self.user_id} → {target} ({self.count})"
 
     @staticmethod
     def decayed(score, since, now):
@@ -1518,31 +1609,40 @@ class Interaction(BaseModel):
         return score * 0.5 ** (elapsed / half_life)
 
     @classmethod
-    def record(cls, user, *, contact=None, group=None, weight=1.0, now=None):  # pylint: disable=too-many-arguments
-        """Count one interaction of *user* with *contact* or *group*.
+    def record(cls, user, *, weight=1.0, now=None, **target):
+        """Count one interaction of *user* with *target*.
 
-        *weight* is what it adds to the score (see INTERACTION_KINDS). The
-        row is locked while it is bumped, so two interactions landing at
-        the same time both count.
+        *target* is one of ``contact``, ``group`` and ``correspondent``. *weight*
+        is what it adds to the score (see INTERACTION_KINDS).
         """
-        now = now or timezone.now()
+        cls.add(user, weight=weight, count=1, at=now or timezone.now(), **target)
+
+    @classmethod
+    def add(cls, user, *, weight, count, at, **target):
+        """Add *count* picks, worth *weight* at *at*, to the row of *target*.
+
+        *target* is one of ``contact``, ``group`` and ``correspondent``. A contact
+        overlay counts on the row it overlays. Both scores are decayed to
+        the later of the two dates, then summed: adding a whole other score
+        (a correspondent's, when it becomes a contact) gives the same rank as if
+        its picks had been made on this row. The row is locked while it is
+        bumped, so two interactions landing at the same time both count.
+        """
+        contact = target.get("contact")
         if contact is not None and contact.overlay_of_id:
-            contact = contact.overlay_of
+            target["contact"] = contact.overlay_of
         with transaction.atomic():
             interaction, _created = cls.objects.select_for_update().get_or_create(
-                user=user,
-                contact=contact,
-                group=group,
-                defaults={"last_interaction_at": now},
+                user=user, **target, defaults={"last_interaction_at": at}
             )
-            score = (
-                cls.decayed(interaction.score, interaction.last_interaction_at, now)
-                + weight
-            )
+            last = max(interaction.last_interaction_at, at)
+            score = cls.decayed(
+                interaction.score, interaction.last_interaction_at, last
+            ) + cls.decayed(weight, at, last)
             # A plain update: full_clean would re-validate every constraint.
             cls.objects.filter(pk=interaction.pk).update(
                 score=score,
-                count=models.F("count") + 1,
-                last_interaction_at=now,
-                updated_at=now,
+                count=models.F("count") + count,
+                last_interaction_at=last,
+                updated_at=timezone.now(),
             )

@@ -130,6 +130,17 @@ def _typed_values():
     )
 
 
+class CorrespondentSerializer(serializers.ModelSerializer):
+    """Serialize a correspondent: an address the user interacted with."""
+
+    email = serializers.CharField(source="value", read_only=True)
+
+    class Meta:
+        model = models.Correspondent
+        fields = ["id", "name", "email"]
+        read_only_fields = fields
+
+
 class ContactLabelSerializer(serializers.ModelSerializer):
     """Serialize contact labels (libellés)."""
 
@@ -787,3 +798,30 @@ class ConfigSerializer(serializers.Serializer):  # pylint: disable=abstract-meth
     )
     LANGUAGE_CODE = serializers.CharField()
     theme_customization = serializers.DictField()
+
+
+@extend_schema_field(ContactSerializer)
+class _DeferredContactField(serializers.DictField):
+    """A contact as an object. Its fields are not checked here.
+
+    The schema shows ``ContactSerializer``. The caller checks the fields
+    when it creates the contact.
+    """
+
+
+class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The body of a promotion of a correspondent.
+
+    It checks ``email`` and that ``contact`` is an object. The fields of
+    ``contact`` are checked only when the promotion creates a contact.
+    """
+
+    email = serializers.EmailField(
+        max_length=254,
+        help_text=(
+            "The address of the correspondent, as listed. When the "
+            "correspondent is gone, it finds the contact currently visible "
+            "under that address."
+        ),
+    )
+    contact = _DeferredContactField(help_text="The new contact.")

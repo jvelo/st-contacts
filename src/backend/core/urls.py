@@ -16,6 +16,9 @@ router.register("users", viewsets.UserViewSet, basename="users")
 router.register("contacts", viewsets.ContactViewSet, basename="contacts")
 router.register("groups", viewsets.ContactGroupViewSet, basename="groups")
 router.register("labels", viewsets.ContactLabelViewSet, basename="labels")
+router.register(
+    "correspondents", viewsets.CorrespondentViewSet, basename="correspondents"
+)
 router.register("channels", ChannelViewSet, basename="channels")
 
 urlpatterns = [

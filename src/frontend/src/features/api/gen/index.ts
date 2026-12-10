@@ -1,6 +1,7 @@
 export * from "./channels/channels";
 export * from "./config/config";
 export * from "./contacts/contacts";
+export * from "./correspondents/correspondents";
 export * from "./groups/groups";
 export * from "./labels/labels";
 export * from "./tasks/tasks";

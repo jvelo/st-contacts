@@ -155,6 +155,12 @@ class ContactCardSerializer(_CardSerializer):
             "isOrg": serializers.BooleanField(
                 help_text="In the organization's address book, not the user's own."
             ),
+            "isCollected": serializers.BooleanField(
+                required=False,
+                help_text="Only as true: an address collected from the user's "
+                "interactions, not in their address book. Report it by address, "
+                "not by uid.",
+            ),
             "source": serializers.CharField(
                 allow_blank=True,
                 help_text='"" or the directory the contact is synced from.',
@@ -196,6 +202,8 @@ def card(kind, row):
     """One search result, as a card."""
     if kind == search_service.CONTACT:
         return jscontact.contact_card(row)
+    if kind == search_service.CORRESPONDENT:
+        return jscontact.correspondent_card(row)
     return jscontact.group_card(row)
 
 
@@ -253,22 +261,35 @@ MAX_CHANNEL_ITEMS = 500
 class InteractionItemSerializer(serializers.Serializer):
     """A card the user interacted with, by uid or by address.
 
-    ``{"uid": …}`` for a card picked from the search, contact or group alike
-    (their ids never collide); ``{"email": …}`` when the app only knows the
-    address: Contacts finds the contact or group behind it, if any.
+    ``{"uid": …}`` for a card picked from the search, of any kind (their
+    ids never collide); ``{"email": …}`` when the app only knows the
+    address: Contacts finds the contact or group behind it. Else, for a
+    kind that collects, Contacts keeps the address for the user, with
+    ``name``.
     """
 
     uid = serializers.CharField(
         required=False, help_text='A card uid ("urn:uuid:…") from the search.'
     )
-    email = serializers.EmailField(required=False)
+    email = serializers.EmailField(required=False, max_length=254)
+    name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="With email: the name the app shows for the address. "
+        "It names a new collected address, or fills the empty name of one.",
+    )
 
     def validate(self, attrs):
         """Exactly one of uid and email, as the interactions service's item."""
         if bool(attrs.get("uid")) == bool(attrs.get("email")):
             raise serializers.ValidationError("Give either a uid or an email.")
         if attrs.get("email"):
-            return {"type": interactions.EMAIL, "value": attrs["email"]}
+            return {
+                "type": interactions.EMAIL,
+                "value": attrs["email"],
+                "name": attrs.get("name", ""),
+            }
         try:
             row_id = uuid.UUID(jscontact.parse_uid(attrs["uid"]))
         except ValueError as exc:

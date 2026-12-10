@@ -18,7 +18,7 @@ import pytest
 
 from core import factories, models
 from core.enums import ChannelScope
-from core.services import vcf_service
+from core.services import correspondents, vcf_service
 from core.services.vcf_service import parse_vcf
 
 from carddav import storage, views
@@ -1542,3 +1542,39 @@ def test_well_known_redirects_to_the_service(method):
 def test_well_known_needs_no_credentials():
     """Discovery happens before the client has anywhere to send a key."""
     assert "WWW-Authenticate" not in dav(Client(), "PROPFIND", "/.well-known/carddav")
+
+
+def test_put_takes_the_correspondent_over(
+    auth, user, django_capture_on_commit_callbacks
+):
+    correspondent = correspondents.find(user, "ada@example.org", create=True)
+    models.Interaction.record(user, correspondent=correspondent, weight=2.0)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert put(auth, f"{PERSONAL}{uuid.uuid4()}.vcf", VCARD).status_code == 201
+
+    assert not models.Correspondent.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert interaction.contact == models.Contact.objects.get(owner=user)
+    assert interaction.score == pytest.approx(2.0)
+
+
+def test_put_update_takes_the_correspondent_over(
+    auth, user, django_capture_on_commit_callbacks
+):
+    contact = factories.ContactFactory(owner=user, full_name="Old", emails=[])
+    correspondents.find(user, "ada@example.org", create=True)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert put(auth, f"{PERSONAL}{contact.id}.vcf", VCARD).status_code == 204
+
+    assert not models.Correspondent.objects.exists()
+
+
+def test_correspondents_are_not_served(auth, user):
+    correspondents.find(user, "sam@example.org", name="Sam", create=True)
+
+    response = dav(Client(), "PROPFIND", PERSONAL, headers=auth, depth="1")
+
+    assert response.status_code == 207
+    assert "sam" not in response.content.decode().lower()
