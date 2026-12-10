@@ -18,7 +18,13 @@ MAX_CANDIDATES = 20
 
 @dataclass(frozen=True)
 class Match:
-    """A card the user knows under an address."""
+    """An effective card and the row that holds its interaction history.
+
+    ``contact`` is the card the user sees. If it is a personal overlay,
+    ``target`` is the underlying card it covers, so personal edits keep
+    the history attached to that underlying card. Without an overlay,
+    ``contact`` and ``target`` are the same row.
+    """
 
     contact: models.Contact
 
