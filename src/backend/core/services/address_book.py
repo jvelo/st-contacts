@@ -23,7 +23,7 @@ class Match:
     contact: models.Contact
 
     @property
-    def target(self):
+    def target(self) -> models.Contact:
         """The row that holds the user's history of the card.
 
         The row an overlay covers, else the card itself (see
