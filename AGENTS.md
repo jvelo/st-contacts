@@ -93,6 +93,10 @@ make test-front         # vitest
 - Tests run in the hermetic `backend-test` compose service (only
   `backend.defaults`, never `backend.local`); use `bin/pytest`.
 - Channel API keys are hashed at rest; raw keys are returned exactly once.
+- Resolve an email to the user's effective card with `core.services.address_book.find`.
+  External interaction reports and "Add as contact" use
+  `user_transactions.serialize_for_user` before reads and writes. This per-user lock
+  does not cover ordinary contact writes; see the helper's docstring for lock order.
 - Ruff line length 88; pylint must stay at 10.0; frontend must pass
   `pnpm run format && pnpm run lint` (`lint` includes `ts:check`).
 - When you upgrade the backend Python or uv, keep the uv version of

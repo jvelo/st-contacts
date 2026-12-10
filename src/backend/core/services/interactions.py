@@ -17,15 +17,13 @@ from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
 from core import models
-from core.utils import fold
+from core.services import address_book, user_transactions
 
 CONTACT = "contact"
 GROUP = "group"
 UID = "uid"
 EMAIL = "email"
 ITEM_TYPES = (UID, EMAIL)
-# Contacts sharing the searched address considered by resolve_email.
-MAX_EMAIL_CANDIDATES = 20
 
 
 def kinds():
@@ -52,46 +50,19 @@ def _personal_first(user):
 
 def is_own_address(user, address):
     """Whether *address* is *user*'s own."""
-    return (address or "").strip().lower() == (user.email or "").strip().lower()
-
-
-def find_contact(user, address):
-    """The contact *user* knows under *address*, or None.
-
-    The user's own cards (their overlay of an organization card included)
-    before the organization's, oldest first. Every address is a word of
-    ``search_text``, so the trigram index finds the candidates; the exact
-    address is checked on them.
-    """
-    address = (address or "").strip().lower()
-    if not address:
-        return None
-    candidates = (
-        models.Contact.objects.visible_to(user)
-        .filter(deleted_at__isnull=True, search_text__contains=f" {fold(address)}")
-        .select_related("overlay_of")
-        .order_by(_personal_first(user), "created_at", "pk")[:MAX_EMAIL_CANDIDATES]
-    )
-    # The filter above only checks that a word *starts* with the address,
-    # anywhere in search_text: it also matches longer addresses
-    # (bob@example.org.uk) and an address typed in another field (company,
-    # nickname). Keep the first contact whose own addresses include it.
-    for contact in candidates:
-        if address in contact.email_values:
-            return contact
-    return None
+    return models.normalize_email(address) == models.normalize_email(user.email)
 
 
 def resolve_email(user, address):
     """The contact or group *user* knows under *address*, or None.
 
-    A contact first (``find_contact``), then a group with that address (a
-    shared mailbox). The user's own address is never resolved.
+    A contact first (``address_book.find``), then a group with that address
+    (a shared mailbox). The user's own address is never resolved.
     """
-    address = (address or "").strip().lower()
+    address = models.normalize_email(address)
     if not address or is_own_address(user, address):
         return None
-    if (contact := find_contact(user, address)) is not None:
+    if (contact := address_book.find(user, address)) is not None:
         return contact
     return (
         models.ContactGroup.objects.visible_to(user)
@@ -125,7 +96,7 @@ def _target(row):
 
 def _item_key(item):
     if item["type"] == EMAIL:
-        return (EMAIL, item["value"].strip().lower())
+        return (EMAIL, models.normalize_email(item["value"]))
     return (UID, str(item["id"]))
 
 
@@ -135,8 +106,14 @@ def record(user, kind, items):
     Items the user can't see, and addresses matching nothing they know, are
     ignored (but still count as people in the event); so is the user's own
     address. A row named twice, by id or by address, counts once, on the
-    row its overlay covers. Returns how many rows were bumped.
+    row its overlay covers. Returns how many rows were bumped. Serializes with
+    other reports and external contact additions for this user.
     """
+    with user_transactions.serialize_for_user(user):
+        return _record(user, kind, items)
+
+
+def _record(user, kind, items):
     unique = {_item_key(item): item for item in items}
     contacts, groups = _visible(
         user, [item for item in unique.values() if item["type"] != EMAIL]

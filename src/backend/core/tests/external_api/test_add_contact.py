@@ -114,6 +114,25 @@ def test_a_trashed_contact_does_not_count(api, user):
     assert _add(api, "bob@example.org").status_code == 201
 
 
+def test_an_address_the_users_version_replaced_does_not_count(api, user):
+    """An address the user replaced in their version of a card: a new one is created."""
+    shared = contact(
+        org=user.organization, full_name="Bob", emails=("bob@example.org",)
+    )
+    models.Contact.objects.create(
+        owner=user,
+        organization=user.organization,
+        overlay_of=shared,
+        emails=[{"type": "work", "value": "robert@example.org"}],
+        overridden_fields=["emails"],
+    )
+
+    response = _add(api, "bob@example.org")
+
+    assert response.status_code == 201
+    assert card_id(response.json()) != str(shared.pk)
+
+
 @pytest.mark.parametrize(
     "body",
     [{}, {"email": "not-an-address"}, {"email": "bob@example.org", "name": "x" * 256}],
