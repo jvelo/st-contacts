@@ -1,5 +1,6 @@
 """One transaction at a time per user, with stale-user rejection."""
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 
 from django.core.exceptions import PermissionDenied
@@ -9,7 +10,7 @@ from core import models
 
 
 @contextmanager
-def serialize_for_user(user):
+def serialize_for_user(user: models.User) -> Iterator[None]:
     """Lock the user row to serialize transactions and refuse a stale user.
 
     Call before resolving addresses or locking interaction rows. The user
