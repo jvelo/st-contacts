@@ -1,10 +1,10 @@
 """Other contacts: the addresses a user interacts with but has no contact for.
 
-A ``Correspondent`` holds one of them. Interactions reported by address create it
-(for the kinds in ``OTHER_CONTACTS_KINDS``) and the search suggests it.
-When a contact the user sees gets the address, ``Correspondent.absorb`` moves the
-correspondent's score to that contact and deletes the correspondent: one person never
-shows twice.
+A ``Correspondent`` holds one of them. Interactions reported by address
+create it (for the kinds that collect, see ``interactions.collects``), and
+the search suggests it. When a contact the user sees gets the address,
+``Correspondent.absorb`` moves its score to that contact and deletes it: one
+person never shows twice.
 """
 
 from core import models

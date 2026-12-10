@@ -12,8 +12,9 @@ address. A uid doesn't say which table it is in, and doesn't need to: ids
 are random UUIDs, so one exists in at most one of them.
 
 An address that matches no contact or group goes to the user's other
-contacts (``core.services.correspondents``): a correspondent is created for the kinds in
-``OTHER_CONTACTS_KINDS``, and an existing correspondent counts for every kind.
+contacts (``core.services.correspondents``): a correspondent is created for
+the kinds that collect (``collects``), and an existing correspondent counts
+for every kind.
 """
 
 from django.conf import settings
@@ -34,6 +35,11 @@ ITEM_TYPES = (UID, EMAIL)
 def kinds():
     """The interaction kinds this instance knows."""
     return tuple(settings.INTERACTION_KINDS)
+
+
+def collects(kind):
+    """Whether *kind* adds an unknown address to the user's other contacts."""
+    return bool(settings.INTERACTION_KINDS[kind].get("collects"))
 
 
 def weight(kind, people=1):
@@ -148,7 +154,7 @@ def _record(user, kind, items):
     # Loaded after the locks: a correspondent merged in the meantime is gone.
     rows = _visible(user, by_uid)
     targets = {_target(row): row for row in rows}
-    create = kind in settings.OTHER_CONTACTS_KINDS
+    create = collects(kind)
     people = len(unique)
     for key, item in unique.items():
         if key[0] != EMAIL:

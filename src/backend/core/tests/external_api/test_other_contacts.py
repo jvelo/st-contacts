@@ -121,9 +121,13 @@ def test_a_kind_off_the_list_counts_on_an_existing_correspondent(messages_api):
     assert models.Interaction.objects.get().count == 2
 
 
-def test_the_setting_lists_the_kinds(messages_api, settings):
-    """OTHER_CONTACTS_KINDS lists the kinds that create other contacts."""
-    settings.OTHER_CONTACTS_KINDS = ["email_received"]
+def test_the_kinds_that_collect_create_other_contacts(messages_api, settings):
+    """Only the kinds with "collects" in INTERACTION_KINDS create one."""
+    settings.INTERACTION_KINDS = {
+        **settings.INTERACTION_KINDS,
+        "email_sent": {"weight": 1.0},
+        "email_received": {"weight": 0.2, "collects": True},
+    }
 
     _send(messages_api, {"email": "sam@example.org"})
     assert not models.Correspondent.objects.exists()

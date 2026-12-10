@@ -52,8 +52,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `OIDC_RS_BACKEND_CLASS` | `core.authentication.resource_server.ContactsResourceServerBackend` | |
 | `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:isOrg`); part of the contract, see [Cards](#cards-jscontact) |
 | `EXTERNAL_API` | all enabled | endpoints served, and the interaction kinds each app may report (see below) |
-| `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind |
-| `OTHER_CONTACTS_KINDS` | `share,email_sent,event_invite,mention` | interaction kinds that add an unknown address to the other contacts of the user, see [`POST /interactions/`](#post-interactions) |
+| `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind, and whether it collects other contacts |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
 | `OTHER_CONTACTS_RANK_WEIGHT` | `0.5` | factor on the rank of an other contact in the search, see [Ranking](#ranking) |
@@ -266,8 +265,9 @@ happened**, so the ranking reflects real shares and messages, not clicks.
 - **Other contacts**: an address that matches no contact and no group goes
   to the **other contacts** of the user. They are private to the user and
   are not in the address book, but the search suggests them. Only the kinds
-  in `OTHER_CONTACTS_KINDS` create one (not `email_received`: anyone can
-  send an email); the other kinds only add to an existing one. `name` names
+  that collect create one (see [Interaction kinds](#interaction-kinds); not
+  `email_received`: anyone can send an email); the other kinds only add to
+  an existing one. `name` names
   a new other contact. When a contact that the user sees gets the address,
   the other contact goes away and the contact gets its score. Contacts
   identifies an other contact by the user and the normalized address
@@ -283,14 +283,14 @@ its members.
 
 #### Interaction kinds
 
-| Kind | Weight | Reported by |
-| --- | ---: | --- |
-| `share` | 1 | Drive, Docs, after a share |
-| `email_sent` | 1 | Messages, for each To / Cc recipient |
-| `event_invite` | 1 | Calendars |
-| `mention` | 0.5 | Docs (@mention) |
-| `email_received` | 0.2 | Messages, server side (a channel) |
-| `added_as_contact` | 2 | Contacts itself, see `POST /contacts/` |
+| Kind | Weight | Collects | Reported by |
+| --- | ---: | --- | --- |
+| `share` | 1 | yes | Drive, Docs, after a share |
+| `email_sent` | 1 | yes | Messages, for each To / Cc recipient |
+| `event_invite` | 1 | yes | Calendars |
+| `mention` | 0.5 | yes | Docs (@mention) |
+| `email_received` | 0.2 | no | Messages, server side (a channel) |
+| `added_as_contact` | 2 | no | Contacts itself, see `POST /contacts/` |
 
 Writing to someone says more than receiving mail from them. In an event
 with more than `INTERACTION_MASS_THRESHOLD` people (10), each person gets
@@ -298,9 +298,11 @@ the kind's weight times `threshold / n`. A message to 200 people says little
 about any of them. Addresses matching nothing still count as people in the
 event.
 
-`INTERACTION_KINDS` sets the weights. Like `EXTERNAL_API`, it is a Python
-dict literal, and it replaces the whole default. Thus the value must list
-each kind. A kind that is not in the value answers **400**. A weight of `0`
+`INTERACTION_KINDS` sets the weights and the kinds that collect, for
+example `{"share": {"weight": 1.0, "collects": True}, ...}`. A kind that
+collects adds an unknown address to the other contacts of the user. Like
+`EXTERNAL_API`, the value is a Python dict literal, and it replaces the
+whole default. Thus the value must list each kind, with its `collects`. A kind that is not in the value answers **400**. A weight of `0`
 adds nothing to the score. But Contacts still records the interaction, and
 the card stays in the recent picks of the user.
 
