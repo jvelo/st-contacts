@@ -439,7 +439,7 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     return {"status": "SUCCESS", "result": result, "error": None}
 
 
-def reconcile_correspondents_later(*, contact_id=None, user_id=None):
+def queue_reconciliation(*, contact_id=None, user_id=None):
     """Queue ``reconcile_correspondents_task`` after the commit.
 
     A failure to queue it (the broker is down) is logged, and the write goes

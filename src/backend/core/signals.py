@@ -7,7 +7,7 @@ from django.dispatch import receiver
 
 from core.models import NAME_PARTS, Contact
 from core.services import correspondents
-from core.tasks import reconcile_correspondents_later
+from core.tasks import queue_reconciliation
 
 # Fields feeding Contact.compute_search_fields.
 _SEARCH_SOURCE_FIELDS = frozenset(
@@ -59,7 +59,7 @@ def reconcile_on_save(sender, instance, raw=False, **kwargs):  # pylint: disable
         update_fields
     ):
         return
-    reconcile_correspondents_later(contact_id=instance.pk)
+    queue_reconciliation(contact_id=instance.pk)
 
 
 @receiver(post_delete, sender=Contact, dispatch_uid="core_reconcile_on_delete")
@@ -67,6 +67,4 @@ def reconcile_on_overlay_delete(sender, instance, **kwargs):  # pylint: disable=
     """Queue a merge when a user's overlay goes: they see its parent again."""
     if instance.overlay_of_id is None or instance.owner_id is None:
         return
-    reconcile_correspondents_later(
-        contact_id=instance.overlay_of_id, user_id=instance.owner_id
-    )
+    queue_reconciliation(contact_id=instance.overlay_of_id, user_id=instance.owner_id)
