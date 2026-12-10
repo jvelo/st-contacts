@@ -38,7 +38,7 @@ class Match:
         return self.contact.overlay_of if self.contact.overlay_of_id else self.contact
 
 
-def find(user, address):
+def find(user: models.User, address: str | None) -> Match | None:
     """The card *user* knows under the email *address*, as a ``Match``, or None.
 
     A card of the user's own book comes before one of the organization's.

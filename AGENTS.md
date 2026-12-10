@@ -92,6 +92,9 @@ make test-front         # vitest
 
 - Tests run in the hermetic `backend-test` compose service (only
   `backend.defaults`, never `backend.local`); use `bin/pytest`.
+- Introduce Python type annotations gradually, starting with services and
+  non-Django logic. Annotate parameters and return values of new or modified
+  functions in those areas; keep unrelated typing changes out of the task.
 - Channel API keys are hashed at rest; raw keys are returned exactly once.
 - Resolve an email to the user's effective card with `core.services.address_book.find`.
   External interaction reports and "Add as contact" use
