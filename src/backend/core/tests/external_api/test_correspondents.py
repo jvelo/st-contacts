@@ -31,7 +31,7 @@ def _send(client, *items, kind="email_sent"):
 
 def _correspondent(user, address, *, name="", score=1.0, days_ago=0):
     """A correspondent of *user* with one interaction, *days_ago* days ago."""
-    correspondent = correspondents.find(user, address, name=name, create=True)
+    correspondent = correspondents.collect(user, address, name=name)
     models.Interaction.add(
         user,
         correspondent=correspondent,
@@ -84,10 +84,10 @@ def test_the_same_address_twice_is_one_correspondent(messages_api):
     assert models.Interaction.objects.get().count == 2
 
 
-def test_find_creates_one_correspondent_only(user):
+def test_collect_creates_one_correspondent_only(user):
     """Two creations of the same correspondent make one row."""
-    first = correspondents.find(user, "sam@example.org", create=True)
-    second = correspondents.find(user, "sam@example.org", create=True)
+    first = correspondents.collect(user, "sam@example.org")
+    second = correspondents.collect(user, "sam@example.org")
 
     assert first == second
     assert models.Correspondent.objects.count() == 1

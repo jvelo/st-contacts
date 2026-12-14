@@ -1547,7 +1547,7 @@ def test_well_known_needs_no_credentials():
 def test_put_takes_the_correspondent_over(
     auth, user, django_capture_on_commit_callbacks
 ):
-    correspondent = correspondents.find(user, "ada@example.org", create=True)
+    correspondent = correspondents.collect(user, "ada@example.org")
     models.Interaction.record(user, correspondent=correspondent, weight=2.0)
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -1563,7 +1563,7 @@ def test_put_update_takes_the_correspondent_over(
     auth, user, django_capture_on_commit_callbacks
 ):
     contact = factories.ContactFactory(owner=user, full_name="Old", emails=[])
-    correspondents.find(user, "ada@example.org", create=True)
+    correspondents.collect(user, "ada@example.org")
 
     with django_capture_on_commit_callbacks(execute=True):
         assert put(auth, f"{PERSONAL}{contact.id}.vcf", VCARD).status_code == 204
@@ -1572,7 +1572,7 @@ def test_put_update_takes_the_correspondent_over(
 
 
 def test_correspondents_are_not_served(auth, user):
-    correspondents.find(user, "sam@example.org", name="Sam", create=True)
+    correspondents.collect(user, "sam@example.org", name="Sam")
 
     response = dav(Client(), "PROPFIND", PERSONAL, headers=auth, depth="1")
 

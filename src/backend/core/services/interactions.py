@@ -142,8 +142,10 @@ def _record(user, kind, items):
         if is_own_address(user, key[1]):
             people -= 1  # the user themself (a copy to self)
             continue
-        row = resolve_email(user, item["value"]) or correspondents.find(
-            user, key[1], name=item.get("name", ""), create=create
+        row = resolve_email(user, item["value"]) or (
+            correspondents.collect(user, key[1], name=item.get("name", ""))
+            if create
+            else correspondents.find(user, key[1])
         )
         if row is not None:
             if _target(row) in targets:

@@ -50,30 +50,35 @@ RESOLUTION_FIELDS = frozenset(
 )
 
 
-def find(
-    user: models.User, address: str, *, name: str = "", create: bool = False
-) -> models.Correspondent | None:
-    """The correspondent of *user* for the email *address*, or None.
+def find(user: models.User, address: str) -> models.Correspondent | None:
+    """The correspondent of *user* for the email *address*, or None."""
+    return models.Correspondent.objects.filter(
+        user=user,
+        kind=models.CorrespondentKind.EMAIL,
+        value=models.normalize_email(address),
+    ).first()
 
-    With *create*, a missing correspondent is created. Two calls at the same
-    time create one correspondent. *name* fills the name of a correspondent
-    that has none.
+
+def collect(user: models.User, address: str, *, name: str = "") -> models.Correspondent:
+    """The correspondent of *user* for the email *address*.
+
+    A missing correspondent is created. Two calls at the same time create one
+    correspondent. *name* fills the name of a correspondent that has none.
     """
     address = models.normalize_email(address)
     name = (name or "").strip()[:255]
     correspondents = models.Correspondent.objects.filter(
         user=user, kind=models.CorrespondentKind.EMAIL, value=address
     )
-    if create:
-        correspondent = models.Correspondent(
-            user=user, kind=models.CorrespondentKind.EMAIL, value=address, name=name
-        )
-        correspondent.search_text, correspondent.sort_key = (
-            correspondent.compute_search_fields()
-        )
-        models.Correspondent.objects.bulk_create([correspondent], ignore_conflicts=True)
-    correspondent = correspondents.first()
-    if correspondent is None or correspondent.name or not name:
+    correspondent = models.Correspondent(
+        user=user, kind=models.CorrespondentKind.EMAIL, value=address, name=name
+    )
+    correspondent.search_text, correspondent.sort_key = (
+        correspondent.compute_search_fields()
+    )
+    models.Correspondent.objects.bulk_create([correspondent], ignore_conflicts=True)
+    correspondent = correspondents.get()
+    if correspondent.name or not name:
         return correspondent
     correspondent.name = name
     correspondent.search_text, correspondent.sort_key = (

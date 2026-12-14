@@ -52,7 +52,7 @@ def committed(django_capture_on_commit_callbacks):
 
 
 def _correspondent(user, address, *, name="", score=1.0, days_ago=0):
-    correspondent = correspondents.find(user, address, name=name, create=True)
+    correspondent = correspondents.collect(user, address, name=name)
     models.Interaction.add(
         user,
         correspondent=correspondent,
