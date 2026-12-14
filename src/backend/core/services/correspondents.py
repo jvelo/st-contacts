@@ -156,16 +156,24 @@ def reconcile(user: models.User, addresses: Iterable[str] | None = None) -> int:
 def reconcile_contact(
     contact_id: uuid.UUID | str, user_id: uuid.UUID | str | None = None
 ) -> int:
-    """Reconcile the correspondents that *contact_id* can make redundant.
+    """Merge the correspondents that a saved contact can make redundant.
 
-    The contact selects the candidates only: its addresses, and the users
-    who can see it. These users are *user_id* when given. Else they are the
-    owner of a personal contact, or the members of the organization of a
-    shared one. Only users with a correspondent for one of the addresses
-    take part. For each user, ``reconcile`` resolves each address again.
-    The destination can be another contact that takes precedence, for
-    example a personal contact before the organization's. A user who
-    changed meanwhile is skipped. Returns how many correspondents merged.
+    A correspondent is redundant when the user has a contact with its
+    address. This function checks these users:
+
+    - the user *user_id*, when given;
+    - else the owner, for a personal contact;
+    - else all the members of the organization, for an organization contact.
+
+    It keeps only the users with a correspondent for an address of the
+    contact. For each of these users, it calls ``reconcile`` with these
+    addresses. ``reconcile`` finds the card for each address again. This
+    card is not always the saved contact. For example, a personal contact
+    comes before an organization contact with the same address.
+
+    It skips a user who is now deleted, inactive or in another organization.
+    It does nothing for a deleted contact or a contact with no email.
+    It returns the number of merged correspondents.
     """
     contact = (
         models.Contact.objects.filter(pk=contact_id)
