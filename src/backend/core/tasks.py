@@ -437,3 +437,44 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
         logger.exception("Import of a %s file failed", file_format)
         return _failure("The file could not be read.")
     return {"status": "SUCCESS", "result": result, "error": None}
+
+
+def queue_reconciliation(*, contact_id=None, user_id=None):
+    """Queue ``reconcile_correspondents_task`` after the commit.
+
+    A failure to queue it (the broker is down) is logged, and the write goes
+    on.
+    """
+
+    def queue():
+        reconcile_correspondents_task.send(
+            contact_id=str(contact_id) if contact_id else None,
+            user_id=str(user_id) if user_id else None,
+        )
+
+    transaction.on_commit(queue, robust=True)
+
+
+@register_task(queue="default", store_results=False)
+def reconcile_correspondents_task(contact_id=None, user_id=None):
+    """Merge the correspondents that a contact write made redundant.
+
+    With *contact_id*, see ``correspondents.reconcile_contact``. Without it,
+    reconcile every correspondent of *user_id*. A user who changed
+    meanwhile is skipped.
+    """
+    from django.core.exceptions import PermissionDenied  # noqa: PLC0415
+
+    from core.models import User  # noqa: PLC0415
+    from core.services import correspondents  # noqa: PLC0415
+
+    if contact_id is not None:
+        correspondents.reconcile_contact(contact_id, user_id)
+        return
+    user = User.objects.filter(pk=user_id).first()
+    if user is None:
+        return
+    try:
+        correspondents.reconcile(user)
+    except PermissionDenied:
+        return

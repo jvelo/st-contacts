@@ -176,6 +176,9 @@ python manage.py purge_carddav_changes
 
   and the same with `purge_carddav_changes` (e.g. at `30 3 * * *`).
 
+`reconcile_correspondents` merges the correspondents ("Other contacts" in
+the UI) into the contacts that now have their address.
+
 ## Development services
 
 | Service     | URL / port                  |

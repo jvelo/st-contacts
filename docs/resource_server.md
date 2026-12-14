@@ -52,9 +52,10 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `OIDC_RS_BACKEND_CLASS` | `core.authentication.resource_server.ContactsResourceServerBackend` | |
 | `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:isOrg`); part of the contract, see [Cards](#cards-jscontact) |
 | `EXTERNAL_API` | all enabled | endpoints served, and the interaction kinds each app may report (see below) |
-| `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind |
+| `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind, and whether it collects addresses |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
+| `CORRESPONDENTS_RANK_WEIGHT` | `0.5` | factor on the rank of a collected address in the search, see [Ranking](#ranking) |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
 | `API_EXTERNAL_SEARCH_THROTTLE_RATE` | `300/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_THROTTLE_RATE` | `60/minute` | per user |
@@ -173,6 +174,7 @@ with nothing to say are left out.
 | photo (https only; inline photos are left out) | `media.m1.uri` |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
+| collected from the interactions (not in the address book) | `numerique.gouv.fr:isCollected`: `true`; contacts and groups do not have it |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
 
 - **Vendor properties** (RFC 9553, 1.8) carry what JSContact has no
@@ -199,7 +201,9 @@ characters. Addresses are also split into words, so "dubois" finds
 `claire.dubois@…`. A query made of digits looks up phone numbers.
 
 Contacts without an email are left out (apps invite by email), and so is
-the user's own card. Order:
+the user's own card. The **collected addresses** of the user (see
+[`POST /interactions/`](#post-interactions)) come with the contacts, with
+`numerique.gouv.fr:isCollected`. Order:
 
 1. what the user picked, by decayed rank (see [Ranking](#ranking));
 2. the user's favorites;
@@ -238,7 +242,7 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   "items": [
     {"uid": "urn:uuid:79aa…"},
     {"uid": "urn:uuid:02e2…"},
-    {"email": "bob.martin@example.org"}
+    {"email": "bob.martin@example.org", "name": "Bob Martin"}
   ]
 }
 ```
@@ -247,31 +251,66 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   [Interaction kinds](#interaction-kinds)). An app may only report the kinds
   `EXTERNAL_API` lists for it, else **403**: Drive can't report emails.
 - **Items by uid**: for an app whose user picked from `GET /search/`; send
-  the card's `uid` back as is. Contacts and groups alike: their ids are
-  random UUIDs, so a uid matches at most one of them.
+  the card's `uid` back as is. Contacts, groups and collected addresses alike:
+  their ids are random UUIDs, so a uid matches at most one of them.
+  The uid of a card with `numerique.gouv.fr:isCollected` is valid only
+  while the address is collected. When the address becomes a contact, that
+  uid matches nothing. Use it to tell the results apart. To report an
+  interaction, send the address (`email`, and `name`): it still counts
+  after the address becomes a contact. Do not store that uid.
 - **Items by address** (`email`): for an app that only knows addresses
   (Messages, Calendars). Contacts finds the row behind it: a contact the user
   sees with that address, their own cards before the organization's, then a
-  group with that address (a shared mailbox). An address matching nothing
-  is ignored (**nothing is created**), and so is the user's own.
+  group with that address (a shared mailbox). The user's own address is
+  ignored.
+- **Collected addresses**: when an address matches no contact and no
+  group, Contacts can keep it for the user. This is a collected address.
+  The web app shows these addresses on the "Other contacts" page.
+  - Only the user sees their collected addresses. They are not in the
+    address book. The search suggests them.
+  - Only a kind that collects adds a new address (see
+    [Interaction kinds](#interaction-kinds)). `email_received` does not
+    collect, because anyone can send an email to the user.
+  - A kind that does not collect adds to the score of an address that
+    Contacts already keeps. It does not add a new address.
+  - An item by address can have a `name`, for example "Bob Martin" from
+    `Bob Martin <bob@example.org>`. Contacts shows this name with the
+    collected address. Contacts keeps the first name that it gets. A later
+    item with a different name does not change it.
+  - Contacts keeps an address only one time for a user. It compares
+    addresses in lower case: `Bob@example.org` and `bob@example.org` are
+    the same address.
+  - The user can add the address to their contacts: with
+    [`POST /contacts/`](#post-contacts), or on the "Other contacts" page of
+    the web app. The collected address then becomes the new contact at
+    once, and the contact gets its score.
+  - The user can also get a contact with the address in another way, for
+    example when a contact of the organization gets it. The same change
+    then occurs in the background, so it can take some time. In that time,
+    the search can suggest the same person two times: as a contact and as
+    a collected address.
+  - A call to this endpoint during this change waits for it, so its score
+    is not lost.
 
 Answers `204`. 1 to 50 items with a user token, 500 with a channel; each
-item is exactly one `uid` or one `email`. Uids the user can't see are
-ignored, so the answer never tells whether a row exists. A person named
-twice (by uid and by address) counts once; an interaction with
+item is exactly one `uid` or one `email` (with an optional `name`). Uids the user can't see are
+ignored, so the answer never tells whether a row exists. Two items
+that resolve to the same row (a uid and an address) count once. Before the
+move of a collected address to a new contact, the address and the contact
+are two rows: an item for each counts on each. An interaction with
 an overlay counts for the row it covers; with a group, for the group, not
 its members.
 
 #### Interaction kinds
 
-| Kind | Weight | Reported by |
-| --- | ---: | --- |
-| `share` | 1 | Drive, Docs, after a share |
-| `email_sent` | 1 | Messages, for each To / Cc recipient |
-| `event_invite` | 1 | Calendars |
-| `mention` | 0.5 | Docs (@mention) |
-| `email_received` | 0.2 | Messages, server side (a channel) |
-| `added_as_contact` | 2 | Contacts itself, see `POST /contacts/` |
+| Kind | Weight | Collects | Reported by |
+| --- | ---: | --- | --- |
+| `share` | 1 | yes | Drive, Docs, after a share |
+| `email_sent` | 1 | yes | Messages, for each To / Cc recipient |
+| `event_invite` | 1 | yes | Calendars |
+| `mention` | 0.5 | yes | Docs (@mention) |
+| `email_received` | 0.2 | no | Messages, server side (a channel) |
+| `added_as_contact` | 2 | no | Contacts itself, see `POST /contacts/` |
 
 Writing to someone says more than receiving mail from them. In an event
 with more than `INTERACTION_MASS_THRESHOLD` people (10), each person gets
@@ -279,9 +318,11 @@ the kind's weight times `threshold / n`. A message to 200 people says little
 about any of them. Addresses matching nothing still count as people in the
 event.
 
-`INTERACTION_KINDS` sets the weights. Like `EXTERNAL_API`, it is a Python
-dict literal, and it replaces the whole default. Thus the value must list
-each kind. A kind that is not in the value answers **400**. A weight of `0`
+`INTERACTION_KINDS` sets the weights and the kinds that collect, for
+example `{"share": {"weight": 1.0, "collects": True}, ...}`. A kind that
+collects adds an unknown address to the collected addresses of the user. Like
+`EXTERNAL_API`, the value is a Python dict literal, and it replaces the
+whole default. Thus the value must list each kind, with its `collects`. A kind that is not in the value answers **400**. A weight of `0`
 adds nothing to the score. But Contacts still records the interaction, and
 the card stays in the recent picks of the user.
 
@@ -320,9 +361,11 @@ channel only acts for its organization's users. With a user token,
 ```
 
 - **`201`** with the card of a new personal contact of the user. `name` is
-  optional: without it the contact shows its address.
+  optional: without it the contact shows its address. The collected address,
+  if any, goes away. The new contact gets its score.
 - **`200`** with the card of the contact the user already sees under that address,
-  their own or the organization's: calling twice is harmless.
+  their own or the organization's: calling twice is harmless. That contact
+  gets the score of the collected address, if any.
 - **`400`** for an invalid address or the user's own.
 
 A new contact gets a one-time boost in the ranking (`added_as_contact`):
@@ -370,6 +413,11 @@ someone written to every week this month outranks someone shared with often
 a year ago. The decay is applied in SQL when reading: no background
 job. A pick of an overlay is stored on the row it covers, like group
 memberships, so the history survives dropping the overlay.
+
+The search multiplies the rank of a collected address by
+`CORRESPONDENTS_RANK_WEIGHT` (0.5). So a saved contact comes before a
+collected address with the same score. The stored score does not change.
+When the address becomes a contact, the contact gets the whole score.
 
 ## Performance
 

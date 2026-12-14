@@ -24,7 +24,7 @@ from core.authentication.channel import (
     resolve_acting_user,
 )
 from core.enums import ChannelScope, Scope
-from core.services import address_book, jscontact, user_transactions
+from core.services import address_book, correspondents, jscontact, user_transactions
 from core.services import interactions as interactions_service
 from core.services import search as search_service
 
@@ -188,6 +188,7 @@ class AddContactView(ExternalAPIView):
         with user_transactions.serialize_for_user(user):
             existing = address_book.find(user, email)
             if existing is not None:
+                correspondents.merge_address(user, email, existing)
                 return response.Response(jscontact.contact_card(existing))
             contact = models.Contact(
                 owner=user,
@@ -199,6 +200,7 @@ class AddContactView(ExternalAPIView):
                 updated_by=user,
             )
             contact.save()
+            correspondents.merge_address(user, email, contact)
             if "added_as_contact" in settings.INTERACTION_KINDS:
                 models.Interaction.record(
                     user,
