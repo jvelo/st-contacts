@@ -130,6 +130,20 @@ def record(user, kind, items):
         return _record(user, kind, items)
 
 
+def _correspondent(user, address, name, *, create):
+    """The correspondent of *user* for *address*, named with *name*.
+
+    With *create*, a missing correspondent is created. Without it, the
+    function returns None for a missing correspondent.
+    """
+    if create:
+        return correspondents.collect(user, address, name=name)
+    correspondent = correspondents.find(user, address)
+    if correspondent is not None:
+        correspondents.fill_name(correspondent, name)
+    return correspondent
+
+
 def _record(user, kind, items):
     unique = {_item_key(item): item for item in items}
     rows = _visible(user, [item for item in unique.values() if item["type"] != EMAIL])
@@ -142,10 +156,8 @@ def _record(user, kind, items):
         if is_own_address(user, key[1]):
             people -= 1  # the user themself (a copy to self)
             continue
-        row = resolve_email(user, item["value"]) or (
-            correspondents.collect(user, key[1], name=item.get("name", ""))
-            if create
-            else correspondents.find(user, key[1])
+        row = resolve_email(user, item["value"]) or _correspondent(
+            user, key[1], item.get("name", ""), create=create
         )
         if row is not None:
             if _target(row) in targets:

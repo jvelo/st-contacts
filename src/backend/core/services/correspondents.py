@@ -78,18 +78,28 @@ def collect(user: models.User, address: str, *, name: str = "") -> models.Corres
     )
     models.Correspondent.objects.bulk_create([correspondent], ignore_conflicts=True)
     correspondent = correspondents.get()
+    fill_name(correspondent, name)
+    return correspondent
+
+
+def fill_name(correspondent: models.Correspondent, name: str) -> None:
+    """Give *name* to *correspondent* when it has no name.
+
+    A name that exists stays. When two calls run at the same time, the
+    first name stays.
+    """
+    name = (name or "").strip()[:255]
     if correspondent.name or not name:
-        return correspondent
+        return
     correspondent.name = name
     correspondent.search_text, correspondent.sort_key = (
         correspondent.compute_search_fields()
     )
-    correspondents.filter(name="").update(
+    models.Correspondent.objects.filter(pk=correspondent.pk, name="").update(
         name=name,
         search_text=correspondent.search_text,
         sort_key=correspondent.sort_key,
     )
-    return correspondent
 
 
 def merge_correspondent_into_contact(

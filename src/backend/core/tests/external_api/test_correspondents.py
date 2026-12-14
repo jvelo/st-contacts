@@ -121,6 +121,18 @@ def test_a_kind_off_the_list_counts_on_an_existing_correspondent(messages_api):
     assert models.Interaction.objects.get().count == 2
 
 
+def test_a_kind_off_the_list_names_an_existing_correspondent(messages_api):
+    """An email received gives its name to a correspondent with no name."""
+    _send(messages_api, {"email": "sam@example.org"})
+    _send(
+        messages_api,
+        {"email": "sam@example.org", "name": "Sam"},
+        kind="email_received",
+    )
+
+    assert models.Correspondent.objects.get().name == "Sam"
+
+
 def test_the_kinds_that_collect_create_correspondents(messages_api, settings):
     """Only the kinds with "collects" in INTERACTION_KINDS create one."""
     settings.INTERACTION_KINDS = {
